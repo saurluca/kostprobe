@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { tools } from "../../src/schema/tools.ts";
 import { probe, readLockfile } from "../../src/shim/daemon-client.ts";
 
 // Real processes of the built CLI (engineering.md §4, integration).
@@ -104,7 +105,9 @@ describe("kostprobe mcp", () => {
       }),
     );
     try {
-      expect((await client.listTools()).tools.map((t) => t.name)).toContain("twin_write");
+      expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual(
+        Object.keys(tools).sort(),
+      );
       const r = await client.callTool({
         name: "twin_write",
         arguments: { files: [{ path: "screens/a.html", html: "<p>a</p>" }] },

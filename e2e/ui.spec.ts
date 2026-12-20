@@ -56,18 +56,15 @@ test.beforeAll(async () => {
         if (path === "/events") return res.writeHead(200).write(": connected\n\n");
         if (path === "/api/rounds")
           return json(200, {
-            rounds: [{ ...round, items: undefined, projectId: "p1", projectName: "demo-app" }],
+            rounds: [{ ...round, items: undefined, projectId: "p1", project: "demo-app" }],
           });
         if (path === `/api/rounds/p1/${RID}` && req.method === "GET")
           return json(200, {
             round,
             summary: { votes: {}, reasons: [], answers: {} },
-            projectName: "demo-app",
+            project: "demo-app",
             viewport: { width: 390, height: 844 },
-            frames: {
-              current: `${proto}/p/current`,
-              items: { a: `${proto}/p/a`, b: `${proto}/p/b` },
-            },
+            prototypes: { current: `${proto}/p/current`, a: `${proto}/p/a`, b: `${proto}/p/b` },
           });
         if (path === `/api/rounds/p1/${RID}/events`)
           return void body(req).then((b) => {

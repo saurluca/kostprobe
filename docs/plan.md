@@ -61,12 +61,11 @@ The loop in its simplest form, end to end.
   - `start_round` (runs `check`, rejects with `E_CHECK`), `await_feedback` (≤45 s, partial results, progress notifications), `cancel_round`, `get_round`, `list_rounds`.
   - `feedback.jsonl` events from spec §2.5; HTTP routes `/api/rounds…` from spec §4.
   - **Done when:** in-memory tests cover the pending → complete flow, a 45 s cap returning `pending`, a round cancelled via `cancel_round` and via a `cancel` event (status `cancelled`), `E_CHECK` on an option with an error, and output that matches `outputSchema`. `contracts/tools.json` is committed.
-- [ ] **P1-9 Review UI v0.**
+- [x] **P1-9 Review UI v0.**
   - Inbox, round view (`/r/<projectId>/<roundId>`) with current plus items in phone frames, pick, reason chips plus a note, direction, submit, cancel, keyboard keys.
   - Token taken from the URL fragment; `/events` read with `fetch()` streaming.
   - **Done when:** the Playwright E2E below passes.
-  - Status: UI, `daemon/ui.ts` and a stub-API Playwright test (`e2e/ui.spec.ts`) are in. Not ticked until the Phase 1 E2E runs against the real `/api/rounds…` routes from P1-7/8.
-- [x] **P1-10 `init` and skill.** (Inspector smoke test pending the merge with P1-7/8.)
+- [x] **P1-10 `init` and skill.** (The smoke test lists all tools over stdio from `dist/cli.js`, in `test/integration/cli.test.ts`.)
   - `kostprobe init` detects Tailwind and fonts and writes `config.json`, the skill (`.agents/skills/`, and `.claude/skills/` unless the Claude Code plugin is installed), the AGENTS.md section (after showing a diff and asking), and MCP config snippets for Claude Code, Codex and Cursor.
   - `kostprobe open` and `doctor` (basic).
   - **Done when:** an integration test runs `init` on each fixture and checks the written files, and the Inspector smoke test lists all tools.

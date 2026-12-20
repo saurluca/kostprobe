@@ -7,19 +7,20 @@ export type { EventBody, Round };
 /** One row of `GET /api/rounds?status=` (rounds of all projects, newest first). */
 export type InboxRound = Pick<Round, "id" | "title" | "status" | "createdAt" | "sessionLabel"> & {
   projectId: string;
-  projectName: string;
+  /** The project root's directory name. */
+  project: string;
 };
 export type RoundList = { rounds: InboxRound[] };
 
-/** `GET /api/rounds/<projectId>/<roundId>`: `{ round, summary }` plus what the view needs. */
+/** `GET /api/rounds/<projectId>/<roundId>`: the RoundView. */
 export type RoundDetail = {
   round: Round;
   summary: Summary;
-  projectName: string;
+  project: string;
   viewport: Config["viewport"];
   locale?: string;
-  /** Prototype URLs on the prototype port: the current version and each item's entry screen. */
-  frames: { current: string; items: Record<string, string> };
+  /** Prototype URLs on the prototype port: `current` and each item id. */
+  prototypes: Record<string, string>;
 };
 
 const TOKEN_KEY = "kostprobe.token";

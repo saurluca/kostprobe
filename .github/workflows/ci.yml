@@ -32,6 +32,11 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun audit --prod --audit-level=high
       - run: bun run check:full
+      # Browser E2E once per run; check:full already built dist/.
+      - if: matrix.node == 24
+        run: bunx playwright install --with-deps chromium
+      - if: matrix.node == 24
+        run: bun run test:e2e
 
   cross-os:
     name: check + integration (${{ matrix.os }})

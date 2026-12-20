@@ -303,7 +303,7 @@ export function createRounds(daemon: () => Daemon) {
     });
   }
 
-  /** `{ round, summary, prototypes }` for the round view (spec §4). */
+  /** `{ round, summary, project, prototypes, viewport, locale? }` for the round view (spec §4). */
   async function view(projectId: string, root: string, id: string) {
     const { round, summary } = await getRound(root, { roundId: id });
     const url = (context: string, screen: string) =>
@@ -311,7 +311,15 @@ export function createRounds(daemon: () => Daemon) {
     const entry = round.items.find((i) => i.id === round.recommended)?.entry ?? "";
     const prototypes: Record<string, string> = { current: url("current", entry) };
     for (const i of round.items) prototypes[i.id] = url(`${round.id}:${i.id}`, i.entry);
-    return { round, summary, prototypes };
+    const { viewport, locale } = await readJson(join(root, "kostprobe", "config.json"), "config");
+    return {
+      round,
+      summary,
+      project: basename(root),
+      prototypes,
+      viewport,
+      ...(locale !== undefined && { locale }),
+    };
   }
 
   async function api(req: ApiRequest): Promise<unknown> {

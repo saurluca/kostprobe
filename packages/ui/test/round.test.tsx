@@ -20,9 +20,9 @@ const detail: RoundDetail = {
     recommended: "a",
   },
   summary: { votes: {}, reasons: [], answers: {} },
-  projectName: "demo",
+  project: "demo",
   viewport: { width: 390, height: 844 },
-  frames: { current: "/p/current", items: { a: "/p/a", b: "/p/b" } },
+  prototypes: { current: "/p/current", a: "/p/a", b: "/p/b" },
 };
 
 let posted: { url: string; auth: string | null; body: unknown }[];

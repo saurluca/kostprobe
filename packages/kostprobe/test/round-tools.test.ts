@@ -1,5 +1,5 @@
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readJsonl } from "../src/daemon/files.ts";
 import { Round } from "../src/schema/files.ts";
@@ -268,9 +268,13 @@ describe("/api/rounds", () => {
     const view = (await (await api(`/api/rounds/${pid}/${roundId}`)).json()) as {
       round: { id: string };
       summary: unknown;
+      project: string;
       prototypes: Record<string, string>;
+      viewport: unknown;
     };
     expect(view.round.id).toBe(roundId);
+    expect(view.project).toBe(basename(h.root));
+    expect(view.viewport).toEqual({ width: 390, height: 844 });
     const proto = `http://127.0.0.1:${h.daemon.lock.protoPort}/p/${pid}`;
     expect(view.prototypes).toEqual({
       current: expect.stringMatching(new RegExp(`^${proto}/current/[\\w-]{22}/home$`)),

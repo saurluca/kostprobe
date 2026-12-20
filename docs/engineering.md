@@ -81,7 +81,7 @@ Every command runs non-interactively and exits non-zero on failure.
 | Command | What | Target time |
 |---|---|---|
 | `bun run check` | `biome check` → `oxlint --type-aware` → `tsc -p tsconfig.json` → `knip` → `vitest run --project unit` | < 30 s |
-| `bun run check:full` | `check` plus the `integration`, `fixtures`, `worker` and `ui` projects, `playwright test`, `bun pack` checks (`publint`, `dist/ui/index.html` present), contract check | CI |
+| `bun run check:full` | `check` plus the `integration`, `fixtures`, `worker` and `ui` projects, `bun pack` checks (`publint`, `dist/ui/index.html` present), contract check | CI (plus `bun run test:e2e` after a build, on Node 24 only) |
 | `bun run test:e2e` | Playwright only | |
 | `bun run contracts:update` | regenerate `contracts/tools.json` and `schemas/` | |
 | `bun run dev` | daemon in watch mode against `fixtures/tw4-latest`, plus the UI dev server | |

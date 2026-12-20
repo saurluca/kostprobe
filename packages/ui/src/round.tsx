@@ -126,7 +126,7 @@ export function RoundView(props: { token: string; projectId: string; roundId: st
       <section class="border-b border-stone-300 bg-white">
         <div class="mx-auto max-w-7xl px-4 py-5">
           <p class="text-sm text-stone-700">
-            {detail.projectName}
+            {detail.project}
             {round.sessionLabel && ` · ${round.sessionLabel}`}
           </p>
           <h1 class="mt-1 text-2xl font-semibold text-blue-950">{round.title}</h1>
@@ -188,7 +188,7 @@ export function RoundView(props: { token: string; projectId: string; roundId: st
               >
                 <iframe
                   title={`Prototype: ${labelOf(c)}`}
-                  src={c === "current" ? detail.frames.current : detail.frames.items[c]}
+                  src={detail.prototypes[c]}
                   sandbox="allow-scripts"
                   referrerpolicy="no-referrer"
                   style={{

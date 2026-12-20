@@ -45,8 +45,7 @@ function Inbox({ token }: { token: string }) {
             Notification.permission === "granted"
           )
             for (const r of rounds)
-              if (!before.has(r.id))
-                new Notification(`New round: ${r.title}`, { body: r.projectName });
+              if (!before.has(r.id)) new Notification(`New round: ${r.title}`, { body: r.project });
           setRounds(rounds);
           setError(undefined);
         },
@@ -84,7 +83,7 @@ function Inbox({ token }: { token: string }) {
             >
               <span class="block font-medium text-blue-950">{r.title}</span>
               <span class="mt-1 block text-sm text-stone-700">
-                {r.projectName}
+                {r.project}
                 {r.sessionLabel && ` · ${r.sessionLabel}`} ·{" "}
                 <time dateTime={r.createdAt}>{new Date(r.createdAt).toLocaleString()}</time>
               </span>
