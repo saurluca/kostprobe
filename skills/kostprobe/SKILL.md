@@ -24,7 +24,12 @@ Do **not** run a round when:
 
 1. Call `get_taste` for the affected screens. Treat accepted rules as requirements. Proposed rules are hints.
 2. Call `twin_read`. Branch from the existing screens and blocks. Never rebuild the twin from scratch.
-3. If the twin is empty, follow the `bootstrap` mode in `kostprobe/config.json`: `grow` (build only the screens you need), `code` (recreate the affected screens from the source code) or `screenshots` (recreate them from the images the human gave you). Write them with `twin_write`.
+3. If a screen the round touches is missing from the twin, create it first, following the `bootstrap` mode in `kostprobe/config.json`, and write it with `twin_write` (with a `note` such as `bootstrap: settings`) before `start_round`:
+   - **`grow`** (default): recreate only the screens this round touches, plus the blocks they share (header, tab bar). Approximate is fine; the human compares options, not pixels.
+   - **`code`**: read the screen's source (route, components, styles) and port it to HTML with the same Tailwind classes. Keep copy, order and states as in the code. Turn shared components into blocks.
+   - **`screenshots`**: rebuild the screen from the images the human gave you, using theme tokens that match. If no image covers the screen, ask for one instead of guessing.
+
+   In every mode: link the screens with `kp:screen/…`, set `tags`, and never invent features the app doesn't have.
 
 ## 3. Build 1–2 options (3 at most)
 

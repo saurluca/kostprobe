@@ -97,7 +97,7 @@ The core value.
 - [ ] **P2-5 Tailwind v3 and NativeWind v4 adapters.**
   - PostCSS path, NativeWind preset, shims for RN-only helpers (warn on unknown ones), `@font-face` generated from `config.fonts`.
   - **Done when:** golden CSS matches for `tw3` and `nativewind4`.
-- [ ] **P2-6 Skill v1 and bootstrap modes.**
+- [x] **P2-6 Skill v1 and bootstrap modes.**
   - Finalise `skills/kostprobe/SKILL.md`.
   - MCP `instructions` (key rules in the first 512 characters, ≤4,096 total).
   - Bootstrap guidance for `grow`, `code` and `screenshots`.
