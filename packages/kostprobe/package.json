@@ -27,5 +27,8 @@
   "devDependencies": {
     "publint": "0.3.25",
     "tsdown": "0.23.11"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
   }
 }

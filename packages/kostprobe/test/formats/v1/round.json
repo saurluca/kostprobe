@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "r-20261220-k3f7qa",
+  "createdAt": "2026-12-20T10:30:00Z",
+  "status": "open",
+  "title": "Settings layout",
+  "brief": "Grouped list or cards for the settings screen?",
+  "baseVersion": 1,
+  "items": [
+    {
+      "id": "a",
+      "label": "Grouped list",
+      "bet": "Scanning beats browsing here",
+      "files": { "screens/settings.html": { "baseHash": null } },
+      "entry": "settings"
+    },
+    {
+      "id": "b",
+      "label": "Cards",
+      "bet": "Cards make rare settings findable",
+      "files": {
+        "screens/settings.html": { "baseHash": null },
+        "screens/home.html": {
+          "baseHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "entry": "settings"
+    }
+  ],
+  "recommended": "a",
+  "questions": [
+    {
+      "id": "density",
+      "kind": "single",
+      "prompt": "Density?",
+      "options": [{ "id": "tight", "label": "Tight" }, { "id": "airy", "label": "Airy" }]
+    }
+  ],
+  "sessionLabel": "claude-code · feature/settings"
+}

@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "rules": [
+    {
+      "id": "t1",
+      "text": "Use at most one accent colour per screen",
+      "scope": "global",
+      "category": "visual",
+      "status": "accepted",
+      "strength": 0.7,
+      "evidence": [
+        {
+          "roundId": "r-20261220-k3f7qa",
+          "itemId": "a",
+          "quote": "too busy",
+          "at": "2026-12-20T10:42:00Z",
+          "polarity": "for"
+        }
+      ],
+      "createdAt": "2026-12-20T10:42:00Z",
+      "lastConfirmedAt": "2026-12-20T10:42:00Z"
+    },
+    {
+      "id": "t2",
+      "text": "Settings use grouped lists",
+      "scope": { "screens": ["settings"], "tags": ["settings"] },
+      "category": "flow",
+      "status": "proposed",
+      "strength": 0,
+      "evidence": [],
+      "createdAt": "2026-12-20T10:42:00Z"
+    }
+  ]
+}

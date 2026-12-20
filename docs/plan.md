@@ -34,7 +34,7 @@ The loop in its simplest form, end to end.
   - Repo settings files: Renovate config, issue forms, release-please config (no publish yet).
   - ADRs 0001–0013 from architecture D1–D13.
   - **Done when:** CI is green on an empty `cli.ts` that prints its version, and `pnpm check` takes under 30 s.
-- [ ] **P1-2 Schemas and contracts.**
+- [x] **P1-2 Schemas and contracts.**
   - All Zod schemas from spec §2–§5 in `src/schema/`.
   - `z.toJSONSchema()` output written to `schemas/`.
   - Migration framework with a v1 sample per format.

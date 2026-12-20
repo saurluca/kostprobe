@@ -6,8 +6,8 @@
       "**",
       "!**/dist",
       "!**/coverage",
-      "!contracts",
-      "!schemas",
+      "!**/contracts",
+      "!**/schemas",
       "!**/__golden__",
       "!**/*.md"
     ]

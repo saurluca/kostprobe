@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "$schema": "https://unpkg.com/kostprobe/schemas/config.schema.json",
+  "css": { "css": "src/global.css" },
+  "tailwind": "auto",
+  "fonts": [{ "family": "Inter", "src": "assets/inter.woff2", "weight": 400 }],
+  "viewport": { "width": 390, "height": 844, "deviceScaleFactor": 3 },
+  "locale": "en",
+  "bootstrap": "grow",
+  "share": { "adapter": "cloudflare", "defaultTtlHours": 72 }
+}

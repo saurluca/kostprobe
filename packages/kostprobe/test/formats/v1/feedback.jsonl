@@ -1,0 +1,7 @@
+{"schemaVersion":1,"at":"2026-12-20T10:40:00Z","reviewer":{"kind":"owner"},"type":"pick","itemId":"b"}
+{"schemaVersion":1,"at":"2026-12-20T10:40:01Z","reviewer":{"kind":"owner"},"type":"reason","itemId":"a","chips":["too-busy"],"note":"Too many dividers"}
+{"schemaVersion":1,"at":"2026-12-20T10:40:02Z","reviewer":{"kind":"owner"},"type":"tweak","itemId":"b","path":"screens/settings.html","offset":120,"from":"p-4","to":"p-6","kind":"class"}
+{"schemaVersion":1,"at":"2026-12-20T10:40:03Z","reviewer":{"kind":"owner"},"type":"answer","questionId":"density","optionIds":["airy"]}
+{"schemaVersion":1,"at":"2026-12-20T10:41:00Z","reviewer":{"kind":"guest","name":"Sam","via":"share"},"type":"vote","voteId":"v1","itemId":"current","comment":"Keep it"}
+{"schemaVersion":1,"at":"2026-12-20T10:42:00Z","reviewer":{"kind":"owner"},"type":"submit","direction":"refine"}
+{"schemaVersion":1,"at":"2026-12-20T10:43:00Z","reviewer":{"kind":"owner"},"type":"cancel"}

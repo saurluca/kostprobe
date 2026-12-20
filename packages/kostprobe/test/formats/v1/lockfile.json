@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "port": 47110,
+  "protoPort": 47111,
+  "pid": 4242,
+  "token": "0123456789abcdef0123456789abcdef0123456789abcdef",
+  "version": "0.1.0",
+  "startedAt": "2026-12-20T09:00:00Z"
+}
