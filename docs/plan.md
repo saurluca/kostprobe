@@ -46,7 +46,7 @@ The loop in its simplest form, end to end.
   - Lockfile, `O_EXCL` spawn lock, health check, token, Host and Origin checks, version-mismatch restart.
   - `/rpc`, `/health`, `/events`.
   - **Done when:** the integration tests in engineering.md §4 pass (two shims racing leave one daemon; after `kill -9` the next start takes over; 401 and 403 cases), on Linux, macOS and Windows.
-- [ ] **P1-5 Tailwind v4 adapter.**
+- [x] **P1-5 Tailwind v4 adapter.**
   - Detect the project's Tailwind, extract class candidates with the project's `@tailwindcss/oxide` `Scanner`, then compile with `@tailwindcss/node` `build()`; cache one compiler per theme hash, incremental `build`.
   - **Done when:** golden CSS matches for `tw4.0`, `tw4-latest` and `plain-web`, and an unsupported version gives `E_TAILWIND` with a hint.
 - [ ] **P1-6 Renderer.**

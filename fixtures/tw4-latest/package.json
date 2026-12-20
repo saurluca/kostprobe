@@ -1,0 +1,10 @@
+{
+  "name": "fixture-tw4-latest",
+  "private": true,
+  "description": "Latest Tailwind 4 via @tailwindcss/vite (transitive @tailwindcss/node). Follows releases.",
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.4"
+  }
+}

@@ -8,7 +8,14 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["packages/kostprobe/test/**/*.test.ts"],
-          exclude: ["packages/kostprobe/test/integration/**"],
+          exclude: ["packages/kostprobe/test/{integration,fixtures}/**"],
+          environment: "node",
+        },
+      },
+      {
+        test: {
+          name: "fixtures",
+          include: ["packages/kostprobe/test/fixtures/**/*.test.ts"],
           environment: "node",
         },
       },

@@ -1,0 +1,9 @@
+{
+  "name": "fixture-plain-web",
+  "private": true,
+  "description": "Plain HTML site built with the Tailwind CLI, theme in CSS.",
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5"
+  }
+}

@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: oklch(0.38 0.14 265);
+  --font-display: "Inter", system-ui, sans-serif;
+  --spacing: 0.3rem;
+}
+
+@utility card {
+  border-radius: 12px;
+  background: var(--color-white);
+}
