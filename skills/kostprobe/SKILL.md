@@ -24,23 +24,34 @@ Do **not** run a round when:
 
 1. Call `get_taste` for the affected screens. Treat accepted rules as requirements. Proposed rules are hints.
 2. Call `twin_read`. Branch from the existing screens and blocks. Never rebuild the twin from scratch.
-3. If the twin is empty, follow the `bootstrap` mode in `kostprobe/config.json`: `grow` (build only the screens you need), `code` (recreate the affected screens from the source code) or `screenshots` (recreate them from the images the human gave you).
+3. If the twin is empty, follow the `bootstrap` mode in `kostprobe/config.json`: `grow` (build only the screens you need), `code` (recreate the affected screens from the source code) or `screenshots` (recreate them from the images the human gave you). Write them with `twin_write`.
 
 ## 3. Build 1–2 options (3 at most)
 
 - **First round on a topic: diverge.** The options must differ in structure (layout, hierarchy, interaction model), not in colour or spacing. Write a one-sentence `bet` for each: the hypothesis it tests.
 - **Later rounds: refine.** Start from the winner and change one or two things.
 - Mark one option as `recommended`: the one you would ship. The human should be able to just agree.
-- Use real copy in the project's language, never lorem ipsum. Use theme tokens only, no arbitrary values.
-- Make it clickable where the feeling depends on it (navigation, toggles, empty and filled states), using `kp:screen/` links and Alpine. Keep it quick and rough: one screen per file, blocks for repeated parts.
-- `start_round` runs `check` and rejects with `E_CHECK` if any issue is an `error`. Fix those issues and call `start_round` again.
+- Use real copy in the project's language, never lorem ipsum. Use theme tokens only, no arbitrary values such as `p-[13px]`.
+- Make it clickable where the feeling depends on it (navigation, toggles, empty and filled states). Keep it quick and rough.
+- Add at most 2 `questions` (single, multi or text) only for what a prototype can't show.
+
+### Twin format
+
+Twin paths are POSIX, relative to `kostprobe/twin/`, and start with `screens/`, `blocks/` or `assets/`.
+
+- **Screen** (`screens/<id>.html`): write only the `<body>` content, optionally with `<title>` and `<meta name="kp-screen" content='{"name":"Settings","route":"/settings","tags":["settings"]}'>`. The daemon injects the CSS, fonts and Alpine. `tags` scope taste rules, so set them.
+- **Block** (`blocks/<id>.html`): a fragment for repeated parts. Use it as `<kp-block name="<id>" title="…">…</kp-block>`; inside the block, `{{title}}` is the escaped attribute and `<kp-slot></kp-slot>` the children. No logic, no loops, nesting depth ≤ 8.
+- **Links:** `<a href="kp:screen/<id>">`. A link to a missing screen is a `broken-link` issue.
+- **State:** Alpine only (`x-data`, `x-show`, `x-on`, `x-model`), in memory. No `<script>` tags and no `on*=` handlers (`E_SCRIPT`), no `localStorage`.
+- **Assets** (`assets/…`): images and fonts, sent as `base64`.
+- Each item in `start_round` lists only the files it changes or adds, and an `entry` screen where the reviewer lands.
 
 ## 4. Run the round without blocking yourself
 
-1. `start_round`. Tell the human in one line what is being decided and give them the URL. If the decision no longer matters, call `cancel_round`.
-2. Call `await_feedback` in a loop. If you have other work that doesn't depend on the decision, do it between calls.
+1. `start_round` with a short `title` and a `brief` (what is being decided and why). It runs `check` and rejects with `E_CHECK` if any issue is an `error`: fix those and call again. Tell the human in one line what is being decided and give them the URL. If the decision no longer matters, call `cancel_round`.
+2. Call `await_feedback({ roundId })`. It returns within 45 s. While the status is `pending`, call it again; if you have other work that doesn't depend on the decision, do it between calls. Never sleep or poll the URL yourself.
 3. When the result arrives:
-   - **`on_track`:** `merge_round`, then implement.
+   - **`on_track`:** `merge_round`, then implement. If it fails with `E_BASE_CHANGED`, the twin changed since the round started: rebuild the listed files on the new version and run the round again.
    - **`refine`:** apply the reasons and tweaks and run one more round, smaller.
    - **`rethink`:** go back to step 3 and diverge again, avoiding whatever was rejected.
 4. The `tweaks` are the human's precise values. They are already in the winner's branch files, so `merge_round` carries them into the twin; carry them exactly into the real code too.

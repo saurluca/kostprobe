@@ -19,7 +19,7 @@ packages/worker/           private: Cloudflare Worker for share links (wrangler)
 fixtures/                  private test projects with exact pins: tw3, tw4.0, tw4-latest, nativewind4, plain-web
 contracts/tools.json       committed snapshot of tools/list (names plus input and output JSON Schemas)
 packages/kostprobe/schemas/*.schema.json  generated from Zod (golden test, `bun run contracts:update`), published, referenced via $schema
-skills/kostprobe/SKILL.md  agent skill (shipped in the npm package and in the Claude Code plugin)
+skills/kostprobe/SKILL.md  agent skill (copied to dist/skills/ at build time for the npm package; also in the Claude Code plugin)
 docs/                      prd, architecture, spec, plan, engineering; docs/adr/ for decisions
 ```
 
