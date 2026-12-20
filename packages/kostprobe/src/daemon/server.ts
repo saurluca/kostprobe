@@ -10,7 +10,8 @@ import { type Health, RpcRequest } from "../schema/http.ts";
 import { parse } from "../schema/parse.ts";
 import type { tools } from "../schema/tools.ts";
 import { lockfilePath, probe, readLockfile } from "../shim/daemon-client.ts";
-import { loadTailwind, type Tailwind } from "../tailwind/v4.ts";
+import { loadAdapter } from "../tailwind/load.ts";
+import type { Tailwind } from "../tailwind/v4.ts";
 import { readJson, writeAtomic } from "./files.ts";
 import { protoHandler, viewKey } from "./proto.ts";
 import { serveUi } from "./ui.ts";
@@ -216,10 +217,10 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   const tailwinds = new Map<string, Promise<Tailwind>>();
   async function css(root: string, html: readonly string[]): Promise<string> {
     const config = await readJson(join(root, "kostprobe", "config.json"), "config");
-    const key = `${root}\0${config.css.css}`;
+    const key = `${root}\0${JSON.stringify([config.css, config.tailwind, config.fonts])}`;
     let tw = tailwinds.get(key);
     if (!tw) {
-      tw = loadTailwind(root, config.css.css);
+      tw = loadAdapter(root, config);
       tailwinds.set(key, tw);
       tw.catch(() => tailwinds.delete(key)); // Retry after the user installs Tailwind.
     }

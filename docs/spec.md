@@ -48,6 +48,7 @@ type Config = {
                                          // config = tailwind.config.* (needed for v3)
   tailwind: "auto" | "v3" | "v4";    // auto = detect from the project's installed tailwindcss
   fonts?: { family: string; src: string; weight?: number; style?: "normal" | "italic" }[];
+                                     // src = project-relative .woff2/.woff/.ttf/.otf, or an http(s)/data URL
   viewport: { width: number; height: number; deviceScaleFactor?: number }; // default 390x844 @3
   locale?: string;                   // BCP 47, used for reason-chip labels and placeholder copy
   bootstrap: "grow" | "code" | "screenshots"; // how the first twin screens are created, chosen at init; default "grow"
@@ -61,6 +62,11 @@ type Config = {
 - Links between screens are `<a href="kp:screen/<screen-id>">`. The daemon rewrites them per context (current version, branch or share).
 - State uses Alpine only (`x-data`, `x-show`, `x-on`, `x-model`). State is in memory only: prototypes run sandboxed without `allow-same-origin`, so there is no `localStorage` and no `$persist`. No other script tags are allowed; `twin_write` rejects them (`E_SCRIPT`). This is hygiene, not a security boundary (Alpine directives such as `x-init` run JS); the boundary is the CSP sandbox and the separate origin (§4).
 - Files under `assets/` are binary or text assets (fonts, images, CSS).
+- **Compiled CSS** comes from the project's own `tailwindcss` (never a bundled copy), picked by its installed major version. `config.tailwind` other than `"auto"` must match it, or rendering fails with `E_TAILWIND`.
+  - **v4:** the CSS entry through `@tailwindcss/node`, with class candidates from `@tailwindcss/oxide` (found in the project or next to `@tailwindcss/vite`, `postcss`, `cli` or `webpack`).
+  - **v3 (3.x, NativeWind 4 included):** the project's `css.config` (none means Tailwind's defaults) with `content` replaced by the screen's HTML, run with the PostCSS that `tailwindcss` depends on. The entry gets no other PostCSS plugins, so its `@import`s are not inlined. The config is reloaded when it or a project file it requires changes. A missing config or entry is `E_NOT_FOUND`.
+  - **NativeWind 4:** the project's config loads `nativewind/preset` itself (its web variant). When `nativewind/theme` resolves from the config, kostprobe replaces it with browser values: `hairlineWidth()` is `1px`; `pixelScale`, `fontScale`, `getPixelSizeForLayoutSize` and `roundToNearestPixel` give `<n>px`; `platformSelect` picks `web`, then `default`; `pixelScaleSelect` and `fontScaleSelect` pick `1`, then `default`; `platformColor` gives its last argument. Any other helper logs one warning on stderr and gives `initial`.
+  - **Fonts:** `config.fonts` become `@font-face` rules appended after the compiled CSS, so they win over the entry's own rules (whose relative `url()`s don't resolve on the prototype origin). Project files are inlined as data URLs, so they also work in shares; a path outside the project or another file type is `E_PATH`, a missing file `E_NOT_FOUND`.
 
 ### 2.3 `versions.jsonl` (one line per version, append-only)
 ```ts

@@ -11,7 +11,10 @@ const SKILL = join(import.meta.dirname, "../../../../skills/kostprobe/SKILL.md")
 /** A fixture copied to a temp dir, with its node_modules symlinked. */
 async function copyFixture(name: string): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), `kp-init-${name}-`));
-  await cp(join(FIXTURES, name, "src"), join(dir, "src"), { recursive: true });
+  await cp(join(FIXTURES, name), dir, {
+    recursive: true,
+    filter: (src) => !src.endsWith("node_modules"),
+  });
   await symlink(join(FIXTURES, name, "node_modules"), join(dir, "node_modules"), "junction");
   return dir;
 }
@@ -35,9 +38,11 @@ async function init(cwd: string, args: string[], extra: Partial<Io> = {}) {
 const read = (dir: string, p: string) => readFile(join(dir, p), "utf8");
 
 describe.each([
-  ["tw4.0", "src/app.css"],
-  ["tw4-latest", "src/app.css"],
-  ["plain-web", "src/site.css"],
+  ["tw4.0", { css: "src/app.css" }],
+  ["tw4-latest", { css: "src/app.css" }],
+  ["plain-web", { css: "src/site.css" }],
+  ["tw3", { css: "src/app.css", config: "tailwind.config.js" }],
+  ["nativewind4", { css: "app/global.css", config: "tailwind.config.js" }],
 ])("init --yes on %s", (fixture, css) => {
   it("writes config, layout, skills, AGENTS.md and is idempotent", async () => {
     const dir = await copyFixture(fixture);
@@ -47,7 +52,11 @@ describe.each([
     expect(first.out).toContain("[mcp_servers.kostprobe]");
 
     const config = Config.parse(JSON.parse(await read(dir, "kostprobe/config.json")));
-    expect(config).toMatchObject({ css: { css }, tailwind: "auto", bootstrap: "grow" });
+    expect(config).toMatchObject({ css, tailwind: "auto", bootstrap: "grow" });
+    if (fixture === "tw3")
+      expect(config.fonts).toEqual([
+        { family: "Brand Sans", src: "src/fonts/brand-sans.woff2", weight: 400 },
+      ]);
     expect(config.$schema).toMatch(/schemas\/config\.schema\.json$/);
     expect(await readdir(join(dir, "kostprobe/twin"))).toEqual(["assets", "blocks", "screens"]);
     expect(await readdir(join(dir, "kostprobe"))).toEqual([

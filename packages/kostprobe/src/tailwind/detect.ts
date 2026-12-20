@@ -21,7 +21,7 @@ const SKIP = new Set(["node_modules", "dist", "build", "out", "coverage", "kostp
 const MAX_DEPTH = 4;
 
 const toPosix = (p: string): string => p.split(sep).join(posix.sep);
-const twError = (message: string, hint = `Install ${SUPPORTED} in the project.`) =>
+export const twError = (message: string, hint = `Install ${SUPPORTED} in the project.`) =>
   new KpError("E_TAILWIND", message, `${hint} Supported: ${SUPPORTED}.`);
 
 /** CSS files under `dir` (depth ≤ 4, no dot folders or build output), a folder's own files before its subfolders. */
@@ -59,13 +59,21 @@ export function parseFonts(css: string, cssDir: string, root: string): Detected[
   return fonts.length ? fonts : undefined;
 }
 
-/** Find the project's Tailwind (v3 or v4), its CSS entry, v3 config file and fonts. */
-export async function detectTailwind(root: string): Promise<Detected> {
-  const twDir = await findPackage(root, "tailwindcss");
-  if (!twDir) throw twError(`No tailwindcss found from ${root}.`);
-  const { version } = await readPkg(twDir);
+/** The project's installed `tailwindcss` (3.x or 4.x), or E_TAILWIND. */
+export async function installedTailwind(
+  root: string,
+): Promise<{ dir: string; version: string; major: "3" | "4" }> {
+  const dir = await findPackage(root, "tailwindcss");
+  if (!dir) throw twError(`No tailwindcss found from ${root}.`);
+  const { version } = await readPkg(dir);
   const major = /^(\d+)\./.exec(version)?.[1];
   if (major !== "3" && major !== "4") throw twError(`tailwindcss ${version} is not supported.`);
+  return { dir, version, major };
+}
+
+/** Find the project's Tailwind (v3 or v4), its CSS entry, v3 config file and fonts. */
+export async function detectTailwind(root: string): Promise<Detected> {
+  const { version, major } = await installedTailwind(root);
 
   let entry: string | undefined;
   let css = "";

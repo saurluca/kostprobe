@@ -1,0 +1,9 @@
+{
+  "name": "fixture-nativewind4",
+  "private": true,
+  "description": "NativeWind 4 (Tailwind 3.4 preset). Only nativewind and tailwindcss; its React Native peers are not installed (bunfig.toml), the preset doesn't load them. Pinned; Renovate skips it.",
+  "devDependencies": {
+    "nativewind": "4.2.7",
+    "tailwindcss": "3.4.19"
+  }
+}

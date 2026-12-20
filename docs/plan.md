@@ -94,7 +94,7 @@ The core value.
   - **Done when:** unit tests use fake time for decay and staleness, a conflict appears for "against" evidence on a strong rule, and `taste.md` matches its golden file.
 - [ ] **P2-4 Taste UI.** Proposed rules after submit (accept, edit or reject), and the `/taste` page.
   - **Done when:** the E2E below passes.
-- [ ] **P2-5 Tailwind v3 and NativeWind v4 adapters.**
+- [x] **P2-5 Tailwind v3 and NativeWind v4 adapters.**
   - PostCSS path, NativeWind preset, shims for RN-only helpers (warn on unknown ones), `@font-face` generated from `config.fonts`.
   - **Done when:** golden CSS matches for `tw3` and `nativewind4`.
 - [ ] **P2-6 Skill v1 and bootstrap modes.**

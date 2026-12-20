@@ -1,0 +1,4 @@
+# Unmet peer dependencies are not auto-installed: nativewind would otherwise pull in
+# react-native and reanimated (~200 MB) that the fixtures never load.
+[install]
+peer = false
