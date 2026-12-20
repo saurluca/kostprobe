@@ -3,6 +3,7 @@ import { parse } from "../schema/parse.ts";
 import { tools } from "../schema/tools.ts";
 import { checkTwinPath } from "./files.ts";
 import { findProject } from "./project.ts";
+import { createRounds } from "./rounds.ts";
 import { type Daemon, type DaemonOptions, startDaemon, type ToolHandler } from "./server.ts";
 import { twinRead, twinWrite } from "./twin.ts";
 
@@ -27,8 +28,12 @@ export function assertPaths(v: unknown): void {
 }
 
 /** Start the daemon with every implemented tool wired up. */
-export async function startApp(opts: Omit<DaemonOptions, "handlers">): Promise<Daemon> {
+export async function startApp(
+  opts: Omit<DaemonOptions, "handlers" | "api" | "openRounds">,
+): Promise<Daemon> {
   let daemon: Daemon | undefined;
+  // Requests only arrive once startDaemon has returned, so `daemon` is set by then.
+  const rounds = createRounds(() => daemon as Daemon);
   function tool<T extends ToolName>(name: T, impl: Impl<T>): ToolHandler {
     return async (args, projectRoot) => {
       assertPaths(args);
@@ -37,6 +42,7 @@ export async function startApp(opts: Omit<DaemonOptions, "handlers">): Promise<D
       const root = await findProject(projectRoot);
       // Set before any request can arrive: the token is unknown until startDaemon returns.
       await daemon?.registerProject(root);
+      await rounds.track(root);
       return impl(root, input);
     };
   }
@@ -45,7 +51,14 @@ export async function startApp(opts: Omit<DaemonOptions, "handlers">): Promise<D
     handlers: {
       twin_read: tool("twin_read", twinRead),
       twin_write: tool("twin_write", twinWrite),
+      start_round: tool("start_round", rounds.tools.start_round),
+      await_feedback: tool("await_feedback", rounds.tools.await_feedback),
+      cancel_round: tool("cancel_round", rounds.tools.cancel_round),
+      get_round: tool("get_round", rounds.tools.get_round),
+      list_rounds: tool("list_rounds", rounds.tools.list_rounds),
     },
+    api: rounds.api,
+    openRounds: rounds.openRounds,
   });
   return daemon;
 }

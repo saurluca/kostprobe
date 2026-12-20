@@ -2,10 +2,11 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createRequire } from "node:module";
-import { extname, join } from "node:path";
+import { extname } from "node:path";
 import { KpError } from "../errors.ts";
-import { resolveTwinPath } from "./files.ts";
 import { renderScreen } from "./render.ts";
+import { branchDir } from "./rounds.ts";
+import { readLayered, twinDir } from "./twin.ts";
 
 export const ALPINE_PATH = "/_kp/alpine.js";
 const alpineFile = createRequire(import.meta.url).resolve("alpinejs/dist/cdn.min.js");
@@ -53,13 +54,13 @@ const send = (res: ServerResponse, status: number, type: string, body: string | 
   res.end(body);
 };
 
-async function readTwin(twinRoot: string, rel: string): Promise<Buffer | undefined> {
-  try {
-    return await readFile(await resolveTwinPath(twinRoot, rel));
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw e;
-  }
+const BRANCH = /^(r-\d{8}-[a-z2-7]{6}):([abc])$/;
+
+/** Where a context's files come from: `current` is the twin, `r-<round>:<item>` its branch over it. */
+function contextRoots(root: string, context: string): string[] | undefined {
+  if (context === "current") return [twinDir(root)];
+  const b = BRANCH.exec(context);
+  return b ? [branchDir(root, b[1] as string, b[2] as string), twinDir(root)] : undefined;
 }
 
 /**
@@ -80,14 +81,14 @@ export function protoHandler(deps: ProtoDeps) {
     const [, projectId = "", context = "", key = "", rest = ""] = m ?? [];
     const expected = Buffer.from(viewKey(deps.secret, projectId, context));
     const root = deps.projectRoot(projectId);
-    // Only `current` so far; `v<N>` and round branches come with versions and rounds.
-    if (!m || context !== "current" || !root || !timingSafeEqual(Buffer.from(key), expected))
+    // `v<N>` comes with versions (P2-1).
+    const roots = root === undefined ? undefined : contextRoots(root, context);
+    if (!m || !root || !roots || !timingSafeEqual(Buffer.from(key), expected))
       return send(res, 404, "text/plain", "Not found");
 
-    const twinRoot = join(root, "kostprobe", "twin");
     try {
       if (rest.startsWith("assets/")) {
-        const body = await readTwin(twinRoot, rest);
+        const body = await readLayered(roots, rest);
         if (!body) return send(res, 404, "text/plain", "Not found");
         return send(
           res,
@@ -97,7 +98,7 @@ export function protoHandler(deps: ProtoDeps) {
         );
       }
       const { html } = await renderScreen(
-        async (rel) => (await readTwin(twinRoot, rel))?.toString("utf8"),
+        async (rel) => (await readLayered(roots, rel))?.toString("utf8"),
         decodeURIComponent(rest),
         { css: (h) => deps.css(root, h), alpineSrc: ALPINE_PATH },
       );

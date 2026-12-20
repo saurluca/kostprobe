@@ -119,6 +119,9 @@ type FeedbackEvent = { schemaVersion: 1; at: string; reviewer: Reviewer } & (
 type Reviewer = { kind: "owner" } | { kind: "guest"; name: string; via: "share" };
 ```
 - Only the owner can `pick`, `submit` and `cancel`. Guests can only `vote`.
+- Events go only to an `open` round (else `E_ROUND_STATE`). `itemId` must be one of the round's items or `current`, and `questionId` one of its questions (else `E_SCHEMA`). `submit` needs a pick first (`E_ROUND_STATE`); it sets status `complete`, and `cancel` sets `cancelled`.
+- Until the tweak panel lands (P3-2), the daemon rejects `tweak` events with `E_SCHEMA`, so `Result.tweaks` is always `[]`. `vote` events are never accepted over HTTP; they come only from share polling (P4-3).
+- **Summary** (spec §3): `picked` is the last pick; `reasons` keeps the last reason per item; `answers[questionId]` is the last answer's `optionIds`, else its `text`; `votes` counts `vote` events per item, deduped by `voteId`. The `Result` winner is the last pick.
 - Reason chips are stored as stable IDs (e.g. `too-busy`); the UI shows localised labels. The chip list is finalised after Phase 0, and this spec is updated then.
 
 ### 2.6 `rules.json`
@@ -183,8 +186,10 @@ type CheckIssue = { severity: "error" | "warn"; rule: string; path?: string; mes
 ```
 
 Tool behaviour:
-- **`start_round`** runs `check` on every item. If any issue has severity `error`, it rejects with `E_CHECK` (the issues are in `hint`) and creates no round. The agent fixes the options and calls again.
-- **`cancel_round`** sets status `cancelled` and appends a `cancel` event. Only open rounds can be cancelled (`E_ROUND_STATE`).
+- **`start_round`** rejects scripts like `twin_write` (`E_SCRIPT`), then runs `check` on every item: its files laid over the twin, rendering its `entry` and its written screens. Until the browser rules land (P3-3) these are the static rules only. Issue messages start with `option <id>:`. If any issue has severity `error`, it rejects with `E_CHECK` (the issues are in `hint`) and creates no round. The agent fixes the options and calls again. Otherwise it writes the branch files, then `round.json` (`baseVersion` = the twin's last version, `baseHash` = the sha256 of the twin file now, or `null`), and returns the warnings and `url` = `http://127.0.0.1:<port>/r/<projectId>/<roundId>#t=<token>`. The token sits in the fragment, so it never reaches a server and the link opens the round view logged in.
+- **`await_feedback`** returns as soon as the round is no longer `open`, or after `maxWaitSeconds` (default 40, max 45) with `pending`. `pending` and `cancelled` come with `partial`; `complete` and `merged` with `result`. If the client sent a `progressToken`, the shim sends a progress notification every 5 s (`progress` = seconds waited, `total` = `maxWaitSeconds`).
+- **`cancel_round`** sets status `cancelled` and appends a `cancel` event (reviewer `owner`). Only open rounds can be cancelled (`E_ROUND_STATE`).
+- **`list_rounds`** lists the project's rounds newest first (by `createdAt`), filtered by `status`, at most `limit`.
 - **Submit and tweaks:** on submit, the daemon applies the winner's tweaks to that item's branch files. Tweaks on other items are discarded. `merge_round` only copies branch files into `twin/`.
 - **`merge_round`** needs status `complete`. If the winner is `current`, it sets status `merged`, creates no version and returns `{ version: baseVersion }`. Otherwise it copies the branch files into `twin/`, appends a version with `roundId`, and sets status `merged`.
 - **`twin_write`** rejects `<script>` and `on*=` in any text file (and in base64 SVGs) with `E_SCRIPT` and writes nothing. Then it runs only the static `check` rules (no browser): `off-token`, `broken-link`, `render` (on the written files laid over the twin; links and blocks are rendered for written screens). Their issues come back as `warnings` (any severity) and don't stop the write, so a twin can grow one screen at a time. It then appends a version whose `files` lists every file now under `screens/`, `blocks/` and `assets/`; if nothing changed since the last version it returns that version and appends nothing.
@@ -206,6 +211,7 @@ Tool behaviour:
 - The base is `http://127.0.0.1:<port>`.
 - **Auth:** `/api/*`, `/rpc`, `/events` and `/shutdown` require the header `Authorization: Bearer <token>` from `~/.kostprobe/daemon.json`. The static UI routes (`/`, `/r/*`, `/taste`, `/assets/*`) need no token.
 - The daemon rejects a `Host` header that isn't `127.0.0.1:<port>`, and any cross-site `Origin`.
+- **Errors** answer `{ ok: false, error: { code, message, hint } }` with status 404 (`E_NOT_FOUND`), 409 (`E_ROUND_STATE`), 500 (`E_DAEMON`) or 400 (everything else); a missing or wrong token is 401. A `projectId` is known once any tool has run in that project since the daemon started (it's in memory only); an unknown one is `E_NOT_FOUND`.
 
 | Method and path | Purpose |
 |---|---|
@@ -213,12 +219,12 @@ Tool behaviour:
 | `POST /rpc` | `{ tool, args, projectRoot }` returns `{ ok: true, result }` or `{ ok: false, error: { code, message, hint } }`. One endpoint for all tools, so the shim stays tiny. |
 | `POST /shutdown` | `{ ok, deferred }`. Used by a shim of another version. `deferred: true` means the daemon exits later, once idle (see "Version mismatch"). |
 | `GET /`, `/r/<projectId>/<roundId>`, `/taste`, `/assets/*` | UI (static, no token). Opened as `/#t=<token>`; the UI keeps the token in sessionStorage and sends it as a bearer header. No cookies. |
-| `GET /api/rounds?status=` | rounds of all projects, newest first, for the inbox |
-| `GET /api/rounds/<projectId>/<roundId>` | `{ round, summary }` |
-| `POST /api/rounds/<projectId>/<roundId>/events` | body = a `FeedbackEvent` without `at` and `reviewer`; the daemon adds both (`reviewer: { kind: "owner" }`) |
+| `GET /api/rounds?status=` | `{ rounds: { projectId, project, id, title, status, createdAt, sessionLabel? }[] }`: rounds of all projects the daemon knows, newest first, for the inbox. `project` is the root's directory name. A bad `status` is `E_SCHEMA`. |
+| `GET /api/rounds/<projectId>/<roundId>` | `RoundView` = `{ round, summary, prototypes }`. `prototypes` maps `current` and each item id to a prototype URL: an item's is its `entry` in context `<roundId>:<itemId>`; `current`'s is the recommended item's `entry` in context `current` (a screen new in that item answers 404 there). |
+| `POST /api/rounds/<projectId>/<roundId>/events` | body = a `FeedbackEvent` without `at` and `reviewer`; the daemon adds both (`reviewer: { kind: "owner" }`) and `schemaVersion`. Returns the updated `RoundView`. Rules in §2.5. |
 | `PATCH /api/projects/<projectId>/rules/<id>` | `{ status?, text? }`; accept, edit, reject or retire a rule |
-| `GET http://127.0.0.1:<protoPort>/p/<projectId>/<context>/<viewKey>/<screen-id>` (and `…/<viewKey>/assets/<path>`) | rendered prototype on the **separate prototype port**, with `Content-Security-Policy: sandbox allow-scripts; connect-src 'none'`; `context` is `v<N>`, `current`, or `r-…:<itemId>`; `viewKey` is an HMAC of project and context with a per-launch secret, so prototypes can't be listed. The key sits in the path so that rendered links (`kp:screen/x` becomes `x`) and asset paths stay relative and work unchanged in every context and in shares. Alpine is served at `/_kp/alpine.js`. |
-| `GET /events` | SSE for the UI (round created or updated). The UI reads it with `fetch()` streaming (so it can send the bearer header), not `EventSource`. |
+| `GET http://127.0.0.1:<protoPort>/p/<projectId>/<context>/<viewKey>/<screen-id>` (and `…/<viewKey>/assets/<path>`) | rendered prototype on the **separate prototype port**, with `Content-Security-Policy: sandbox allow-scripts; connect-src 'none'`; `context` is `v<N>`, `current`, or `r-…:<itemId>` (the item's branch files over `twin/`); `viewKey` is an HMAC of project and context with a per-launch secret, so prototypes can't be listed. The key sits in the path so that rendered links (`kp:screen/x` becomes `x`) and asset paths stay relative and work unchanged in every context and in shares. Alpine is served at `/_kp/alpine.js`. |
+| `GET /events` | SSE for the UI: `event: round` with `data: { projectId, roundId, status }` whenever a round is created or gets an event or a new status. The UI reads it with `fetch()` streaming (so it can send the bearer header), not `EventSource`, and refetches the round. |
 
 - `projectId` is the first 12 hex characters of sha256 of the real path of the project root. It is in-memory only and never written to disk.
 - **Lockfile** `~/.kostprobe/daemon.json`: `{ schemaVersion: 1, port, protoPort, pid, token, version, startedAt }`, file mode 0600 (POSIX). `KOSTPROBE_HOME` overrides `~/.kostprobe` (tests).

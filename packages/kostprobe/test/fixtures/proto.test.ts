@@ -76,6 +76,28 @@ describe("prototype port", () => {
       expect((await get(u)).status, u).toBe(404);
   });
 
+  it("serves a round branch over the twin", async () => {
+    const branch = "kostprobe/rounds/r-20261220-aaaaaa/branches/a";
+    await put(
+      `${branch}/screens/home.html`,
+      '<h1 class="p-6">Branch</h1><img src="assets/logo.svg">',
+    );
+    await put(`${branch}/screens/next.html`, "<p>New in the branch</p>");
+    const ctx = "r-20261220-aaaaaa:a";
+    expect(await (await get(d.prototypeUrl(pid, ctx, "home"))).text()).toContain("Branch");
+    expect(await (await get(d.prototypeUrl(pid, ctx, "next"))).text()).toContain("New in");
+    // Files the branch doesn't change come from the twin.
+    expect((await get(d.prototypeUrl(pid, ctx, "assets/logo.svg"))).status).toBe(200);
+    expect(await (await get(d.prototypeUrl(pid, "current", "home"))).text()).not.toContain(
+      "Branch",
+    );
+    // A branch that doesn't exist on disk is just the twin.
+    const other = await get(d.prototypeUrl(pid, "r-20261220-bbbbbb:b", "home"));
+    expect(await other.text()).toContain("Hi");
+    for (const bad of ["r-20261220-aaaaaa:d", "r-x:a", "r-20261220-aaaaaa"])
+      expect((await get(d.prototypeUrl(pid, bad, "home"))).status, bad).toBe(404);
+  });
+
   it("explains render errors in the response", async () => {
     const res = await get(d.prototypeUrl(pid, "current", "bad"));
     expect(res.status).toBe(422);

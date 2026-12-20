@@ -11,8 +11,8 @@ import { appendJsonl, readJsonl, resolveTwinPath, writeAtomic } from "./files.ts
 import { withLock } from "./project.ts";
 import { assertNoScript, type ReadTwin, screenMeta } from "./render.ts";
 
-type In<T extends keyof typeof tools> = z.infer<(typeof tools)[T]["input"]>;
-type Out<T extends keyof typeof tools> = z.infer<(typeof tools)[T]["output"]>;
+export type In<T extends keyof typeof tools> = z.infer<(typeof tools)[T]["input"]>;
+export type Out<T extends keyof typeof tools> = z.infer<(typeof tools)[T]["output"]>;
 
 const TEXT = /\.(html|css|js|svg)$/i;
 const ID_FILE = /^(screens|blocks)\/([a-z0-9-]+)\.html$/;
@@ -36,25 +36,27 @@ const toTwinFile = (path: string, data: Buffer): TwinFile =>
     ? { path, html: data.toString("utf8") }
     : { path, base64: data.toString("base64") };
 
-/** A file under `root` (contained, allowed type), or undefined if it doesn't exist. */
-export async function readContained(root: string, rel: string): Promise<Buffer | undefined> {
-  try {
-    return await readFile(await resolveTwinPath(root, rel));
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw e;
+/**
+ * A file from the first of `roots` that has it (a round branch over the twin), each read
+ * contained in its root with the allowed types only. A missing root counts as empty.
+ */
+export async function readLayered(
+  roots: readonly string[],
+  rel: string,
+): Promise<Buffer | undefined> {
+  for (const r of roots) {
+    try {
+      return await readFile(await resolveTwinPath(r, rel));
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+    }
   }
+  return undefined;
 }
 
-/** A `ReadTwin` over several roots: the first that has the file wins (branch overlays). */
+/** A `ReadTwin` over several roots: the first that has the file wins. */
 export function layered(...roots: string[]): ReadTwin {
-  return async (rel) => {
-    for (const r of roots) {
-      const b = await readContained(r, rel);
-      if (b) return b.toString("utf8");
-    }
-    return undefined;
-  };
+  return async (rel) => (await readLayered(roots, rel))?.toString("utf8");
 }
 
 /** Every file now under `twin/screens`, `blocks` and `assets` (dotfiles and symlinks skipped). */

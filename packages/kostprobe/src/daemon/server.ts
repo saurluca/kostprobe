@@ -28,6 +28,19 @@ export interface DaemonOptions {
   handlers?: Partial<Record<ToolName, ToolHandler>>;
   /** Open rounds across projects; a restart waits until this is 0. */
   openRounds?: () => number;
+  /**
+   * Authenticated `/api/*` routes (spec §4). Returns the JSON reply, or undefined if the route
+   * isn't one of its own. Throw a `KpError` to answer an error.
+   */
+  api?: (req: ApiRequest) => Promise<unknown>;
+}
+
+export interface ApiRequest {
+  method: string;
+  path: string;
+  query: URLSearchParams;
+  /** The parsed JSON body (at most 32 MB). */
+  body: () => Promise<unknown>;
 }
 
 export interface Daemon {
@@ -41,6 +54,8 @@ export interface Daemon {
   registerProject: (root: string) => Promise<string>;
   /** URL of a rendered screen on the prototype port. */
   prototypeUrl: (projectId: string, context: string, screenId: string) => string;
+  /** Registered projects, `projectId` → real root. */
+  projects: ReadonlyMap<string, string>;
 }
 
 const json = (res: ServerResponse, status: number, body: unknown): void => {
@@ -55,7 +70,11 @@ const json = (res: ServerResponse, status: number, body: unknown): void => {
 const fail = (res: ServerResponse, status: number, err: KpError): void =>
   json(res, status, { ok: false, error: err.toJSON() });
 
-const STATUS: Partial<Record<KpError["code"], number>> = { E_NOT_FOUND: 404, E_DAEMON: 500 };
+const STATUS: Partial<Record<KpError["code"], number>> = {
+  E_NOT_FOUND: 404,
+  E_ROUND_STATE: 409,
+  E_DAEMON: 500,
+};
 
 async function readBody(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
@@ -121,7 +140,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     if (req.headers.origin !== undefined && req.headers.origin !== origin)
       return json(res, 403, { ok: false });
 
-    const path = new URL(req.url ?? "/", origin).pathname;
+    const url = new URL(req.url ?? "/", origin);
+    const path = url.pathname;
     const needsToken = path === "/rpc" || path === "/events" || path === "/shutdown";
     if ((needsToken || path.startsWith("/api/")) && !authorized(req))
       return json(res, 401, { ok: false });
@@ -157,6 +177,16 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       sse.add(res);
       res.on("close", () => sse.delete(res));
       return;
+    }
+    if (path.startsWith("/api/") && opts.api) {
+      const method = req.method ?? "GET";
+      const reply = await opts.api({
+        method,
+        path,
+        query: url.searchParams,
+        body: () => readBody(req),
+      });
+      if (reply !== undefined) return json(res, 200, reply);
     }
     return json(res, 404, { ok: false });
   }
@@ -246,6 +276,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     lock,
     closed,
     close,
+    projects,
     async registerProject(root) {
       const real = await realpath(root);
       const id = createHash("sha256").update(real).digest("hex").slice(0, 12);

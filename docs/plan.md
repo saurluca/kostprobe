@@ -57,7 +57,7 @@ The loop in its simplest form, end to end.
   - **Done when:** golden HTML tests pass, and `E_SCRIPT` and `broken-link` cases are covered.
 - [x] **P1-7 Twin tools.** `twin_read`, `twin_write` (validate, static check rules, write `html` or `base64` files, create a version), project-root resolution, one write lock per project.
   - **Done when:** MCP in-memory tests cover writing two screens, reading them back, `E_PATH` (including `versions.jsonl` and `.objects/`), a missing `kostprobe/config.json` (`E_NOT_FOUND`), and a version line being written.
-- [ ] **P1-8 Round tools.**
+- [x] **P1-8 Round tools.**
   - `start_round` (runs `check`, rejects with `E_CHECK`), `await_feedback` (≤45 s, partial results, progress notifications), `cancel_round`, `get_round`, `list_rounds`.
   - `feedback.jsonl` events from spec §2.5; HTTP routes `/api/rounds…` from spec §4.
   - **Done when:** in-memory tests cover the pending → complete flow, a 45 s cap returning `pending`, a round cancelled via `cancel_round` and via a `cancel` event (status `cancelled`), `E_CHECK` on an option with an error, and output that matches `outputSchema`. `contracts/tools.json` is committed.
