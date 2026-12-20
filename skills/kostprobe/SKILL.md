@@ -61,6 +61,7 @@ Twin paths are POSIX, relative to `kostprobe/twin/`, and start with `screens/`, 
    - **`rethink`:** go back to step 3 and diverge again, avoiding whatever was rejected.
 4. The `tweaks` are the human's precise values. They are already in the winner's branch files, so `merge_round` carries them into the twin; carry them exactly into the real code too.
 5. If `await_feedback` returns `cancelled`, stop and ask the human what they want instead.
+6. To go back to an earlier version (only when the human asks): `twin_read({ version })`, then `twin_write({ files, replace: true, note: "rollback to v<N>" })`. This adds a new version; history is never rewritten.
 
 ## 5. Learn
 
