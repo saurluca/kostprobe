@@ -1,6 +1,6 @@
 import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -10,6 +10,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { tools } from "../../src/schema/tools.ts";
 import { probe, readLockfile } from "../../src/shim/daemon-client.ts";
+import { linkNodeModules } from "../helpers/link.ts";
 
 // Real processes of the built CLI (engineering.md §4, integration).
 const CLI = join(import.meta.dirname, "../../dist/cli.js");
@@ -123,7 +124,7 @@ describe("kostprobe init", () => {
   it("writes the skill shipped in dist/", async () => {
     const dir = await mkdtemp(join(tmpdir(), "kp-cli-init-"));
     const fixture = join(import.meta.dirname, "../../../../fixtures/tw4-latest");
-    await symlink(join(fixture, "node_modules"), join(dir, "node_modules"), "junction");
+    await linkNodeModules(join(fixture, "node_modules"), dir);
     await mkdir(join(dir, "src"));
     await writeFile(join(dir, "src/app.css"), '@import "tailwindcss";\n');
     const { stdout } = await run(process.execPath, [CLI, "init", "--yes"], {

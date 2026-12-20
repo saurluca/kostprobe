@@ -1,9 +1,10 @@
-import { cp, mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { type Io, run } from "../../src/main.ts";
 import { Config } from "../../src/schema/files.ts";
+import { linkNodeModules } from "../helpers/link.ts";
 
 const FIXTURES = join(import.meta.dirname, "../../../../fixtures");
 const SKILL = join(import.meta.dirname, "../../../../skills/kostprobe/SKILL.md");
@@ -15,7 +16,7 @@ async function copyFixture(name: string): Promise<string> {
     recursive: true,
     filter: (src) => !src.endsWith("node_modules"),
   });
-  await symlink(join(FIXTURES, name, "node_modules"), join(dir, "node_modules"), "junction");
+  await linkNodeModules(join(FIXTURES, name, "node_modules"), dir);
   return dir;
 }
 

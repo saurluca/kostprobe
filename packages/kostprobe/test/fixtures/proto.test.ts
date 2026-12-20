@@ -1,9 +1,10 @@
-import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Daemon, startDaemon } from "../../src/daemon/server.ts";
+import { linkNodeModules } from "../helpers/link.ts";
 
 const FIXTURES = join(import.meta.dirname, "../../../../fixtures");
 let d: Daemon;
@@ -17,7 +18,7 @@ async function put(rel: string, body: string): Promise<void> {
 
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "kp-proto-"));
-  await symlink(join(FIXTURES, "tw4-latest/node_modules"), join(root, "node_modules"), "junction");
+  await linkNodeModules(join(FIXTURES, "tw4-latest/node_modules"), root);
   await put("src/app.css", '@import "tailwindcss";\n@theme { --color-brand: #1e3a8a; }\n');
   await put(
     "kostprobe/config.json",

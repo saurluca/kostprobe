@@ -1,11 +1,12 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { expect, test } from "@playwright/test";
+import { linkNodeModules } from "../packages/kostprobe/test/helpers/link.ts";
 
 // Phase 2 E2E (plan.md "Phase 2 E2E"), against the built CLI. Needs `bun run build`.
 const CLI = join(import.meta.dirname, "../packages/kostprobe/dist/cli.js");
@@ -19,7 +20,7 @@ let client: Client;
 test.beforeAll(async () => {
   home = await mkdtemp(join(tmpdir(), "kp-e2e-home-"));
   project = await mkdtemp(join(tmpdir(), "kp-e2e-"));
-  await symlink(join(FIXTURE, "node_modules"), join(project, "node_modules"), "junction");
+  await linkNodeModules(join(FIXTURE, "node_modules"), project);
   await mkdir(join(project, "src"));
   await writeFile(join(project, "src/app.css"), await readFile(join(FIXTURE, "src/app.css")));
   const env = { ...(process.env as Record<string, string>), KOSTPROBE_HOME: home };

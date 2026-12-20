@@ -1,9 +1,10 @@
-import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { fontFaces, loadAdapter } from "../../src/tailwind/load.ts";
 import { loadTailwind } from "../../src/tailwind/v4.ts";
+import { linkNodeModules } from "../helpers/link.ts";
 
 const FIXTURES = join(import.meta.dirname, "../../../../fixtures");
 
@@ -34,7 +35,7 @@ describe.each([
 
 async function tempProject(nodeModules?: string): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "kp-tw-"));
-  if (nodeModules) await symlink(nodeModules, join(dir, "node_modules"), "junction");
+  if (nodeModules) await linkNodeModules(nodeModules, dir);
   return dir;
 }
 
