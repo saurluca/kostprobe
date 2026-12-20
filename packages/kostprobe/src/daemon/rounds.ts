@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readdir, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { KpError } from "../errors.ts";
@@ -7,13 +7,14 @@ import { SCHEMA_VERSION } from "../schema/common.ts";
 import { EventBody, type FeedbackEvent, type Round } from "../schema/files.ts";
 import { parse } from "../schema/parse.ts";
 import { type CheckIssue, type Result, type Summary, tools } from "../schema/tools.ts";
-import { appendJsonl, readJson, readJsonl, writeAtomic } from "./files.ts";
+import { appendJsonl, readJson, readJsonl, resolveTwinPath, writeAtomic } from "./files.ts";
 import { withLock } from "./project.ts";
 import { assertNoScript } from "./render.ts";
 import type { ApiRequest, Daemon } from "./server.ts";
 import {
   checkFiles,
-  currentVersion,
+  commitManualEdits,
+  commitVersion,
   type In,
   type Out,
   readLayered,
@@ -212,6 +213,7 @@ export function createRounds(daemon: () => Daemon) {
             .join("; ")}`,
         );
 
+      const baseVersion = await commitManualEdits(root);
       const id = newRoundId();
       const items: Round["items"] = [];
       for (const item of input.items) {
@@ -231,7 +233,7 @@ export function createRounds(daemon: () => Daemon) {
         status: "open",
         title: input.title,
         brief: input.brief,
-        baseVersion: await currentVersion(root),
+        baseVersion,
         items,
         recommended: input.recommended,
         ...(input.questions !== undefined && { questions: input.questions }),
@@ -272,6 +274,51 @@ export function createRounds(daemon: () => Daemon) {
       await append(root, r.id, { type: "cancel" });
       await save(root, { ...r, status: "cancelled" });
       return { status: "cancelled" };
+    });
+  }
+
+  function mergeRound(root: string, input: In<"merge_round">): Promise<Out<"merge_round">> {
+    return withLock(root, async () => {
+      const r = await loadRound(root, input.roundId);
+      if (r.status !== "complete")
+        throw new KpError(
+          "E_ROUND_STATE",
+          `Round ${r.id} is ${r.status}, so it can't be merged.`,
+          "Only complete rounds merge; call await_feedback until the round is complete.",
+        );
+      const winner = input.itemId ?? resultOf(await readEvents(root, r.id))?.winner;
+      const item = r.items.find((i) => i.id === winner);
+      if (winner !== "current" && !item)
+        throw new KpError(
+          "E_SCHEMA",
+          `Round ${r.id} has no item ${winner}.`,
+          `Use one of: current, ${r.items.map((i) => i.id).join(", ")}.`,
+        );
+      let version = r.baseVersion;
+      if (item) {
+        const twin = twinDir(root);
+        const changed: string[] = [];
+        for (const [p, { baseHash }] of Object.entries(item.files)) {
+          const now = await readLayered([twin], p);
+          if ((now ? sha256(now) : null) !== baseHash) changed.push(p);
+        }
+        if (changed.length > 0)
+          throw new KpError(
+            "E_BASE_CHANGED",
+            `${changed.length} twin file(s) changed since round ${r.id} was started.`,
+            `Changed: ${changed.join(", ")}. Read them with twin_read, then start a new round.`,
+          );
+        await commitManualEdits(root);
+        const branch = branchDir(root, r.id, item.id);
+        for (const p of Object.keys(item.files))
+          await writeAtomic(
+            await resolveTwinPath(twin, p),
+            await readFile(await resolveTwinPath(branch, p)),
+          );
+        version = await commitVersion(root, { roundId: r.id });
+      }
+      await save(root, { ...r, status: "merged" });
+      return { version };
     });
   }
 
@@ -368,6 +415,7 @@ export function createRounds(daemon: () => Daemon) {
       cancel_round: cancelRound,
       get_round: getRound,
       list_rounds: listRounds,
+      merge_round: mergeRound,
     },
     api,
     openRounds: () => [...open.values()].reduce((n, s) => n + s.size, 0),

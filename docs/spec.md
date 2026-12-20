@@ -73,7 +73,7 @@ type VersionLine = {
   note?: string;
 };
 ```
-Each content hash is stored once at `.objects/<sha256>` (no extension). The current files in `twin/` must equal the files of the last version. If they don't (hand edits), the daemon creates a version with `note: "manual edit"` on the next write.
+Each content hash is stored once at `.objects/<sha256>` (no extension). The current files in `twin/` must equal the files of the last version. If they don't (hand edits), the daemon first records them as a version with `note: "manual edit"` the next time `twin_write`, `start_round` or `merge_round` runs. An empty twin with no versions is version 0. **Rollback** is `twin_read({ version })` followed by `twin_write({ files, replace: true, note })`: it appends a new version with the old files, so history is never rewritten.
 
 ### 2.4 `round.json`
 ```ts
@@ -160,7 +160,7 @@ All tools return `structuredContent` that matches the output schema, plus one `t
 | `list_rounds` | `{ status?, limit?: number /* default 10 */ }` | `{ rounds: { id, title, status, createdAt }[] }` |
 | `merge_round` | `{ roundId, itemId? /* default = winner */ }` | `{ version: number }` or `E_BASE_CHANGED` with the conflicting paths |
 | `twin_read` | `{ paths?: string[], version?: number }` | `{ version, files: TwinFile[], screens: { id, name?, route?, tags? }[], blocks: string[] }` |
-| `twin_write` | `{ files: TwinFile[], note? }` | `{ version, warnings: CheckIssue[] }` |
+| `twin_write` | `{ files: TwinFile[], note?, replace?: boolean }` | `{ version, warnings: CheckIssue[] }` |
 | `get_taste` | `{ screens?: string[], category? }` | `{ markdown, rules: RuleView[] }` (accepted rules, plus proposed ones marked) |
 | `propose_rules` | `{ roundId, rules: ProposedRule[1..5] }` | `{ proposed: string[] /* new rule ids */, updated: string[] /* rule ids that got evidence */ }` |
 | `check` | `{ target: { path } \| { roundId, itemId } }` | `{ issues: CheckIssue[] }` |
@@ -191,8 +191,8 @@ Tool behaviour:
 - **`cancel_round`** sets status `cancelled` and appends a `cancel` event (reviewer `owner`). Only open rounds can be cancelled (`E_ROUND_STATE`).
 - **`list_rounds`** lists the project's rounds newest first (by `createdAt`), filtered by `status`, at most `limit`.
 - **Submit and tweaks:** on submit, the daemon applies the winner's tweaks to that item's branch files. Tweaks on other items are discarded. `merge_round` only copies branch files into `twin/`.
-- **`merge_round`** needs status `complete`. If the winner is `current`, it sets status `merged`, creates no version and returns `{ version: baseVersion }`. Otherwise it copies the branch files into `twin/`, appends a version with `roundId`, and sets status `merged`.
-- **`twin_write`** rejects `<script>` and `on*=` in any text file (and in base64 SVGs) with `E_SCRIPT` and writes nothing. Then it runs only the static `check` rules (no browser): `off-token`, `broken-link`, `render` (on the written files laid over the twin; links and blocks are rendered for written screens). Their issues come back as `warnings` (any severity) and don't stop the write, so a twin can grow one screen at a time. It then appends a version whose `files` lists every file now under `screens/`, `blocks/` and `assets/`; if nothing changed since the last version it returns that version and appends nothing.
+- **`merge_round`** needs status `complete` (else `E_ROUND_STATE`). `itemId` must be `current` or one of the round's items (else `E_SCHEMA`). If the winner is `current`, it sets status `merged`, creates no version and returns `{ version: baseVersion }`. Otherwise it compares each of the item's paths in `twin/` now with its `baseHash` (a missing file counts as `null`); if any differ it answers `E_BASE_CHANGED`, lists them in `hint`, and changes nothing (the round stays `complete`). Then it copies the branch files into `twin/`, appends a version with `roundId`, and sets status `merged`.
+- **`twin_write`** rejects `<script>` and `on*=` in any text file (and in base64 SVGs) with `E_SCRIPT` and writes nothing. Then it runs only the static `check` rules (no browser): `off-token`, `broken-link`, `render` (on the written files laid over the twin; links and blocks are rendered for written screens). Their issues come back as `warnings` (any severity) and don't stop the write, so a twin can grow one screen at a time. It then appends a version whose `files` lists every file now under `screens/`, `blocks/` and `assets/`; if nothing changed since the last version it returns that version and appends nothing. With `replace: true` the written files become the whole twin: every other file under `screens/`, `blocks/` and `assets/` is deleted, and links and blocks are checked against the written files only.
 - **`twin_read`** without `paths` returns every twin file. `.html`, `.css`, `.js` and `.svg` come back as `html` (text), everything else as `base64`. A path in `paths` that doesn't exist is `E_NOT_FOUND`. `screens` lists `screens/<id>.html` with the fields of its `kp-screen` meta; `blocks` lists block ids. `version` is the last version number (0 before the first write).
 - **Browser:** `check` (browser rules) and `screenshot` use `playwright-core` with the system Chrome or the headless shell. The headless shell is installed only by `kostprobe doctor`, never lazily in a tool call. If no browser is found: `E_BROWSER`.
 

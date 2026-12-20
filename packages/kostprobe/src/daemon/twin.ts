@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, stat } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import type { z } from "zod";
 import { KpError } from "../errors.ts";
@@ -99,6 +99,7 @@ export async function commitVersion(
     if (!(await stat(obj).catch(() => undefined))) await writeAtomic(obj, data);
   }
   const last = (await readVersions(root)).at(-1);
+  if (!last && Object.keys(files).length === 0) return 0; // an empty twin is version 0
   if (last && JSON.stringify(last.files) === JSON.stringify(files)) return last.v;
   const line: VersionLine = {
     schemaVersion: SCHEMA_VERSION,
@@ -112,17 +113,22 @@ export async function commitVersion(
   return line.v;
 }
 
+/** Record hand edits in `twin/` since the last version as their own version (spec §2.3). */
+export const commitManualEdits = (root: string): Promise<number> =>
+  commitVersion(root, { note: "manual edit" });
+
 /**
- * The static check rules for `files` laid over the current twin; renders the written screens
- * plus `screens` (e.g. a round item's entry).
+ * The static check rules for `files` laid over the current twin (or alone, if `over` is false);
+ * renders the written screens plus `screens` (e.g. a round item's entry).
  */
 export async function checkFiles(
   root: string,
   files: readonly TwinFile[],
   screens: readonly string[] = [],
+  over = true,
 ): Promise<CheckIssue[]> {
   const incoming = new Map(files.map((f) => [f.path, f]));
-  const twin = layered(twinDir(root));
+  const twin = over ? layered(twinDir(root)) : async () => undefined;
   const read: ReadTwin = async (rel) => {
     const f = incoming.get(rel);
     return f ? (textOf(f) ?? "") : twin(rel);
@@ -151,7 +157,13 @@ export function twinWrite(root: string, input: In<"twin_write">): Promise<Out<"t
       const t = textOf(f);
       if (t !== undefined) assertNoScript(t, f.path);
     }
-    const warnings = await checkFiles(root, input.files);
+    const warnings = await checkFiles(root, input.files, [], !input.replace);
+    await commitManualEdits(root);
+    if (input.replace) {
+      const keep = new Set(input.files.map((f) => f.path));
+      for (const p of (await currentFiles(root)).keys())
+        if (!keep.has(p)) await rm(join(twinDir(root), p));
+    }
     await writeFiles(twinDir(root), input.files);
     const version = await commitVersion(root, input.note === undefined ? {} : { note: input.note });
     return { version, warnings };

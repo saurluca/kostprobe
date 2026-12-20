@@ -90,6 +90,57 @@ describe("twin_write and twin_read", () => {
     expect(errorOf(await h.call("twin_read", { version: 9 })).code).toBe("E_NOT_FOUND");
   });
 
+  it("records hand edits in twin/ as a manual-edit version before the next write", async () => {
+    await h.call("twin_write", { files: [{ path: "screens/a.html", html: "<p>1</p>" }] });
+    await h.put("kostprobe/twin/screens/a.html", "<p>by hand</p>");
+    await h.put("kostprobe/twin/assets/hand.css", "p{}");
+    const w = await h.call("twin_write", { files: [{ path: "screens/b.html", html: "<p>b</p>" }] });
+    expect((w.structuredContent as { version: number }).version).toBe(3);
+
+    const lines = await readJsonl(join(h.root, "kostprobe/twin/versions.jsonl"), "version");
+    expect(lines.map((l) => [l.v, l.note, Object.keys(l.files)])).toEqual([
+      [1, undefined, ["screens/a.html"]],
+      [2, "manual edit", ["assets/hand.css", "screens/a.html"]],
+      [3, undefined, ["assets/hand.css", "screens/a.html", "screens/b.html"]],
+    ]);
+    const v2 = await h.call("twin_read", { version: 2, paths: ["screens/a.html"] });
+    expect((v2.structuredContent as { files: unknown[] }).files).toEqual([
+      { path: "screens/a.html", html: "<p>by hand</p>" },
+    ]);
+  });
+
+  it("rolls back by writing an old version with replace", async () => {
+    await h.call("twin_write", { files: [{ path: "screens/a.html", html: "<p>1</p>" }] });
+    await h.call("twin_write", {
+      files: [
+        { path: "screens/a.html", html: "<p>2</p>" },
+        { path: "screens/b.html", html: "<p>b</p>" },
+      ],
+    });
+    const v1 = tools.twin_read.output.parse(
+      (await h.call("twin_read", { version: 1 })).structuredContent,
+    );
+    const w = await h.call("twin_write", {
+      files: v1.files,
+      replace: true,
+      note: "rollback to v1",
+    });
+    expect((w.structuredContent as { version: number }).version).toBe(3);
+    const now = tools.twin_read.output.parse((await h.call("twin_read")).structuredContent);
+    expect(now).toMatchObject({ version: 3, files: v1.files });
+    const lines = await readJsonl(join(h.root, "kostprobe/twin/versions.jsonl"), "version");
+    expect(lines[2]).toMatchObject({ note: "rollback to v1", files: lines[0]?.files });
+
+    // With replace, links are checked against the written files only.
+    const r = await h.call("twin_write", {
+      files: [{ path: "screens/c.html", html: '<a href="kp:screen/a">a</a>' }],
+      replace: true,
+    });
+    expect((r.structuredContent as { warnings: { rule: string }[] }).warnings).toEqual([
+      expect.objectContaining({ rule: "broken-link" }),
+    ]);
+  });
+
   it("serialises concurrent writes with the project lock", async () => {
     await Promise.all(
       [1, 2, 3, 4].map((n) =>

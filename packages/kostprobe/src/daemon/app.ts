@@ -56,6 +56,7 @@ export async function startApp(
       cancel_round: tool("cancel_round", rounds.tools.cancel_round),
       get_round: tool("get_round", rounds.tools.get_round),
       list_rounds: tool("list_rounds", rounds.tools.list_rounds),
+      merge_round: tool("merge_round", rounds.tools.merge_round),
     },
     api: rounds.api,
     openRounds: rounds.openRounds,
