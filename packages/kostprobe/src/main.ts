@@ -8,6 +8,7 @@ const USAGE = `kostprobe ${VERSION}
 Usage: kostprobe <command>
 
 Commands:
+  mcp             run the stdio MCP server (what MCP configs call)
   daemon          run the daemon in the foreground (debugging)
   open [--print]  start the daemon if needed and open the review UI (--print: only print the URL)
   --version       print the version
@@ -35,10 +36,22 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     case "-h":
       io.out(USAGE);
       return 0;
+    case "mcp": {
+      const [{ createShim, httpForward }, { serveStdio }] = await Promise.all([
+        import("./shim/mcp.ts"),
+        import("@modelcontextprotocol/server/stdio"),
+      ]);
+      const forward = httpForward(() =>
+        ensureDaemon({ home, version: VERSION, start: () => spawnDaemon(home, io.cliPath) }),
+      );
+      // Runs until the client closes stdin.
+      serveStdio(() => createShim({ version: VERSION, forward, cwd: process.cwd() }));
+      return 0;
+    }
     case "daemon": {
       // Lazy, so `mcp` and `open` start fast (engineering.md §2).
-      const { startDaemon } = await import("./daemon/server.ts");
-      const d = await startDaemon({ home, version: VERSION });
+      const { startApp } = await import("./daemon/app.ts");
+      const d = await startApp({ home, version: VERSION });
       for (const sig of ["SIGINT", "SIGTERM"] as const) process.once(sig, () => void d.close());
       io.err(`kostprobe daemon ${VERSION} on ${daemonUrl(d.lock, "/")} (pid ${d.lock.pid})\n`);
       await d.closed;

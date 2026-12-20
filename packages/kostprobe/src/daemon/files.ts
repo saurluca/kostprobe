@@ -31,15 +31,27 @@ async function realpathLoose(p: string): Promise<string> {
   }
 }
 
+function checkRelative(rel: string): void {
+  if (rel.includes("\0")) throw pathError(rel, "NUL byte");
+  if (rel === "" || isAbsolute(rel) || /^[a-zA-Z]:/.test(rel) || rel.includes("\\"))
+    throw pathError(rel, "not a relative POSIX path");
+  if (rel.split("/").includes("..")) throw pathError(rel, "contains ..");
+}
+
+/** The shape rules for a twin path (spec conventions), without touching the disk. */
+export function checkTwinPath(rel: string): void {
+  checkRelative(rel);
+  if (!/^(screens|blocks|assets)\/./.test(rel))
+    throw pathError(rel, "must start with screens/, blocks/ or assets/");
+  if (!TWIN_EXT.test(rel)) throw pathError(rel, "file type not allowed");
+}
+
 /**
  * Resolve `rel` inside `root`, following symlinks, so the result can never escape `root`
  * (engineering.md §6.7). Works for files that don't exist yet.
  */
 export async function resolveInside(root: string, rel: string): Promise<string> {
-  if (rel.includes("\0")) throw pathError(rel, "NUL byte");
-  if (rel === "" || isAbsolute(rel) || /^[a-zA-Z]:/.test(rel) || rel.includes("\\"))
-    throw pathError(rel, "not a relative POSIX path");
-  if (rel.split("/").includes("..")) throw pathError(rel, "contains ..");
+  checkRelative(rel);
   const realRoot = await realpath(root);
   const target = await realpathLoose(resolve(realRoot, rel));
   const r = relative(realRoot, target);
@@ -50,9 +62,7 @@ export async function resolveInside(root: string, rel: string): Promise<string> 
 
 /** A twin path: prefix and extension allow-list, then containment in `twinRoot`. */
 export async function resolveTwinPath(twinRoot: string, rel: string): Promise<string> {
-  if (!/^(screens|blocks|assets)\/./.test(rel))
-    throw pathError(rel, "must start with screens/, blocks/ or assets/");
-  if (!TWIN_EXT.test(rel)) throw pathError(rel, "file type not allowed");
+  checkTwinPath(rel);
   return resolveInside(twinRoot, rel);
 }
 

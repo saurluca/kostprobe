@@ -37,3 +37,4 @@ export const RpcReply = z.discriminatedUnion("ok", [
   z.strictObject({ ok: z.literal(true), result: z.unknown() }),
   z.strictObject({ ok: z.literal(false), error: ErrorBody }),
 ]);
+export type RpcReply = z.infer<typeof RpcReply>;

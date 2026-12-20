@@ -12,7 +12,7 @@ Conventions:
 - Paths in tool calls and files are POSIX, relative to `<project>/kostprobe/twin/` unless the field name says otherwise. They must start with `screens/`, `blocks/` or `assets/`. Absolute paths, `..` and anything else (for example `versions.jsonl` or `.objects/`) are rejected (`E_PATH`).
 - URLs always use `127.0.0.1`, never `localhost` (which may resolve to `::1`).
 - File modes (0600 files, 0700 directories) are enforced and tested on POSIX only; they are skipped on Windows.
-- **Project root:** a tool call uses `projectRoot` if given, else the first MCP root of the client, else the shim's cwd. From there the daemon walks up to the nearest directory containing `kostprobe/config.json`. If there is none: `E_NOT_FOUND`.
+- **Project root:** a tool call uses `projectRoot` if given, else the first `file:` MCP root of the client, else the shim's cwd. Roots are asked for only on 2025-era connections whose client declares `roots`; the 2026-07-28 protocol has no server-to-client requests, so there the cwd is used. From there the daemon walks up to the nearest directory containing `kostprobe/config.json`. If there is none: `E_NOT_FOUND`.
 - **Write lock:** the daemon holds one write lock per project. All writes to a project's `kostprobe/` folder are serialised.
 
 ## 1. Project layout
@@ -146,7 +146,7 @@ type RuleView = Rule & { effectiveStrength: number; stale: boolean; conflict: bo
 
 ## 3. MCP tools
 
-All tools return `structuredContent` that matches the output schema, plus a short `text` summary. Errors return `isError: true` with `{ code, message, hint }` (see §5). Every tool also accepts `projectRoot?` (see Conventions).
+All tools return `structuredContent` that matches the output schema, plus one `text` block: a one-line summary, then the same JSON (for clients that ignore `structuredContent`). Errors return `isError: true` with `structuredContent: { code, message, hint }` and a text block `CODE: message` plus the hint (see §5). Every tool also accepts `projectRoot?` (see Conventions). Input is validated by the daemon, not the shim, so bad input answers `E_PATH` or `E_SCHEMA` rather than a generic MCP error.
 
 | Tool | Input | Output |
 |---|---|---|
@@ -187,16 +187,18 @@ Tool behaviour:
 - **`cancel_round`** sets status `cancelled` and appends a `cancel` event. Only open rounds can be cancelled (`E_ROUND_STATE`).
 - **Submit and tweaks:** on submit, the daemon applies the winner's tweaks to that item's branch files. Tweaks on other items are discarded. `merge_round` only copies branch files into `twin/`.
 - **`merge_round`** needs status `complete`. If the winner is `current`, it sets status `merged`, creates no version and returns `{ version: baseVersion }`. Otherwise it copies the branch files into `twin/`, appends a version with `roundId`, and sets status `merged`.
-- **`twin_write`** runs only the static `check` rules (no browser): `off-token`, `script-tag`, `broken-link`.
+- **`twin_write`** rejects `<script>` and `on*=` in any text file (and in base64 SVGs) with `E_SCRIPT` and writes nothing. Then it runs only the static `check` rules (no browser): `off-token`, `broken-link`, `render` (on the written files laid over the twin; links and blocks are rendered for written screens). Their issues come back as `warnings` (any severity) and don't stop the write, so a twin can grow one screen at a time. It then appends a version whose `files` lists every file now under `screens/`, `blocks/` and `assets/`; if nothing changed since the last version it returns that version and appends nothing.
+- **`twin_read`** without `paths` returns every twin file. `.html`, `.css`, `.js` and `.svg` come back as `html` (text), everything else as `base64`. A path in `paths` that doesn't exist is `E_NOT_FOUND`. `screens` lists `screens/<id>.html` with the fields of its `kp-screen` meta; `blocks` lists block ids. `version` is the last version number (0 before the first write).
 - **Browser:** `check` (browser rules) and `screenshot` use `playwright-core` with the system Chrome or the headless shell. The headless shell is installed only by `kostprobe doctor`, never lazily in a tool call. If no browser is found: `E_BROWSER`.
 
 `check` rules in v1:
-- `off-token`: an arbitrary value such as `p-[13px]`, or a colour outside the theme.
+- `off-token` (warn): an arbitrary value such as `p-[13px]`, or a colour outside the theme. The static check flags arbitrary values in `class` attributes only; the theme-colour check needs the compiled theme and comes with the browser rules.
 - `contrast`: axe-core, WCAG AA (browser).
 - `overflow`: horizontal scroll at the configured viewport (browser).
 - `console-error` (browser)
-- `script-tag`
-- `broken-link`: a `kp:screen/` link to a screen that doesn't exist.
+- `script-tag` (error)
+- `broken-link` (error): a `kp:screen/` link to a screen that doesn't exist.
+- `render` (error): a screen that can't be rendered, for example a missing `<kp-block>` or entry screen.
 - `near-duplicate`: items in one round whose DOM text and class sets overlap by more than 90 %.
 
 ## 4. Shim ↔ daemon HTTP API (internal)
@@ -231,7 +233,7 @@ Tool behaviour:
 
 | Code | When |
 |---|---|
-| `E_PATH` | absolute path, `..`, or a path that doesn't start with `screens/`, `blocks/` or `assets/` |
+| `E_PATH` | absolute path, `..`, a path that doesn't start with `screens/`, `blocks/` or `assets/`, or a file type outside the allow-list (engineering.md §6.7) |
 | `E_SCRIPT` | `<script>` or an inline `on*=` handler in an agent-written file |
 | `E_SCHEMA` | the input fails validation (including block nesting deeper than 8 or a block cycle); `hint` names the field |
 | `E_NOT_FOUND` | unknown round, screen, version or rule, or no `kostprobe/config.json` above the project root |

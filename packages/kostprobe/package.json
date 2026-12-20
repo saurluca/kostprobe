@@ -25,10 +25,12 @@
     "pack:check": "publint"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
     "publint": "0.3.25",
     "tsdown": "0.23.11"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
     "alpinejs": "3.17.6",
     "parse5": "8.1.1",
     "zod": "4.6.7"

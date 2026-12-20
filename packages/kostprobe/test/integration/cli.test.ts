@@ -1,10 +1,12 @@
 import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { probe, readLockfile } from "../../src/shim/daemon-client.ts";
 
@@ -74,5 +76,42 @@ describe("kostprobe daemon", () => {
     child.kill("SIGTERM");
     expect(await exited).toBe(0);
     expect(await readLockfile(home)).toBeUndefined();
+  });
+});
+
+describe("kostprobe mcp", () => {
+  it("serves the tools over stdio and starts the daemon on the first call", async () => {
+    const project = await mkdtemp(join(tmpdir(), "kp-mcp-"));
+    await mkdir(join(project, "kostprobe"));
+    await writeFile(
+      join(project, "kostprobe/config.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        css: { css: "app.css" },
+        tailwind: "auto",
+        viewport: { width: 390, height: 844 },
+        bootstrap: "grow",
+      }),
+    );
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await client.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [CLI, "mcp"],
+        cwd: project,
+        env: { ...(process.env as Record<string, string>), KOSTPROBE_HOME: home },
+        stderr: "ignore",
+      }),
+    );
+    try {
+      expect((await client.listTools()).tools.map((t) => t.name)).toContain("twin_write");
+      const r = await client.callTool({
+        name: "twin_write",
+        arguments: { files: [{ path: "screens/a.html", html: "<p>a</p>" }] },
+      });
+      expect(r.structuredContent).toEqual({ version: 1, warnings: [] });
+    } finally {
+      await client.close();
+    }
   });
 });

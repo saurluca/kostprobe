@@ -1,0 +1,51 @@
+import type { z } from "zod";
+import { parse } from "../schema/parse.ts";
+import { tools } from "../schema/tools.ts";
+import { checkTwinPath } from "./files.ts";
+import { findProject } from "./project.ts";
+import { type Daemon, type DaemonOptions, startDaemon, type ToolHandler } from "./server.ts";
+import { twinRead, twinWrite } from "./twin.ts";
+
+type ToolName = keyof typeof tools;
+type Impl<T extends ToolName> = (
+  root: string,
+  input: z.infer<(typeof tools)[T]["input"]>,
+) => Promise<z.infer<(typeof tools)[T]["output"]>>;
+
+/** Every `path` and `paths` entry anywhere in the input is a twin path, else `E_PATH`. */
+export function assertPaths(v: unknown): void {
+  if (Array.isArray(v)) {
+    for (const x of v) assertPaths(x);
+    return;
+  }
+  if (typeof v !== "object" || v === null) return;
+  for (const [k, val] of Object.entries(v)) {
+    const paths = k === "path" ? [val] : k === "paths" && Array.isArray(val) ? val : undefined;
+    for (const p of paths ?? []) if (typeof p === "string") checkTwinPath(p);
+    if (!paths) assertPaths(val);
+  }
+}
+
+/** Start the daemon with every implemented tool wired up. */
+export async function startApp(opts: Omit<DaemonOptions, "handlers">): Promise<Daemon> {
+  let daemon: Daemon | undefined;
+  function tool<T extends ToolName>(name: T, impl: Impl<T>): ToolHandler {
+    return async (args, projectRoot) => {
+      assertPaths(args);
+      // `tools[name]` is a union to tsc; parsing with it yields exactly this tool's input.
+      const input = parse(tools[name].input, args, `${name} input`) as Parameters<Impl<T>>[1];
+      const root = await findProject(projectRoot);
+      // Set before any request can arrive: the token is unknown until startDaemon returns.
+      await daemon?.registerProject(root);
+      return impl(root, input);
+    };
+  }
+  daemon = await startDaemon({
+    ...opts,
+    handlers: {
+      twin_read: tool("twin_read", twinRead),
+      twin_write: tool("twin_write", twinWrite),
+    },
+  });
+  return daemon;
+}

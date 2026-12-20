@@ -54,6 +54,33 @@ export function scriptIssues(html: string): string[] {
   return out;
 }
 
+/** Every token of every `class` attribute (for the `off-token` rule). */
+export function classTokens(html: string): string[] {
+  return [...elements(parse(html))].flatMap((el) => attr(el, "class")?.split(/\s+/) ?? []);
+}
+
+/** `<meta name="kp-screen" content='{"name","route","tags"}'>` of a screen; bad values are dropped. */
+export function screenMeta(html: string): { name?: string; route?: string; tags?: string[] } {
+  const meta = [...elements(parse(html))].find(
+    (e) => e.tagName === "meta" && attr(e, "name") === "kp-screen",
+  );
+  let raw: unknown;
+  try {
+    raw = JSON.parse(meta ? (attr(meta, "content") ?? "") : "");
+  } catch {
+    return {};
+  }
+  const m = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  const tags = Array.isArray(m.tags)
+    ? m.tags.filter((t) => typeof t === "string" && ID.test(t))
+    : [];
+  return {
+    ...(typeof m.name === "string" && { name: m.name }),
+    ...(typeof m.route === "string" && { route: m.route }),
+    ...(tags.length > 0 && { tags }),
+  };
+}
+
 export function assertNoScript(html: string, path: string): void {
   const issues = scriptIssues(html);
   if (issues.length)

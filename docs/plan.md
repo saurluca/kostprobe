@@ -55,7 +55,7 @@ The loop in its simplest form, end to end.
   - Reject `<script>` and `on*=` (hygiene; the CSP sandbox is the boundary).
   - Block nesting max depth 8 with cycle detection (`E_SCHEMA`).
   - **Done when:** golden HTML tests pass, and `E_SCRIPT` and `broken-link` cases are covered.
-- [ ] **P1-7 Twin tools.** `twin_read`, `twin_write` (validate, static check rules, write `html` or `base64` files, create a version), project-root resolution, one write lock per project.
+- [x] **P1-7 Twin tools.** `twin_read`, `twin_write` (validate, static check rules, write `html` or `base64` files, create a version), project-root resolution, one write lock per project.
   - **Done when:** MCP in-memory tests cover writing two screens, reading them back, `E_PATH` (including `versions.jsonl` and `.objects/`), a missing `kostprobe/config.json` (`E_NOT_FOUND`), and a version line being written.
 - [ ] **P1-8 Round tools.**
   - `start_round` (runs `check`, rejects with `E_CHECK`), `await_feedback` (≤45 s, partial results, progress notifications), `cancel_round`, `get_round`, `list_rounds`.
