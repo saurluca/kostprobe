@@ -337,3 +337,63 @@ describe("/api/rounds", () => {
     expect(await shutdown()).toBe(false);
   });
 });
+
+describe("merge_round", () => {
+  const versions = () => readJsonl(join(h.root, "kostprobe/twin/versions.jsonl"), "version");
+  const merge = (args: Record<string, unknown>) => h.call("merge_round", args);
+  async function decide(itemId: string) {
+    const { roundId, url } = await start();
+    await post(url, roundId, { type: "pick", itemId });
+    await post(url, roundId, { type: "submit", direction: "on_track" });
+    return roundId;
+  }
+
+  it("copies the winner into twin/ as a version with roundId", async () => {
+    const open = await start();
+    expect(errorOf(await merge({ roundId: open.roundId })).code).toBe("E_ROUND_STATE");
+    await h.call("cancel_round", { roundId: open.roundId });
+
+    const roundId = await decide("a");
+    // A hand edit to another file becomes its own version first.
+    await h.put("kostprobe/twin/assets/hand.css", "p{}");
+    const r = await merge({ roundId });
+    expect(tools.merge_round.output.parse(r.structuredContent)).toEqual({ version: 3 });
+    const home = await readFile(join(h.root, "kostprobe/twin/screens/home.html"), "utf8");
+    expect(home).toContain("text-2xl");
+    expect((await versions()).map((l) => [l.v, l.note, l.roundId])).toEqual([
+      [1, undefined, undefined],
+      [2, "manual edit", undefined],
+      [3, undefined, roundId],
+    ]);
+    expect(await awaitFeedback(roundId)).toMatchObject({ status: "merged" });
+    expect(errorOf(await merge({ roundId })).code).toBe("E_ROUND_STATE");
+  });
+
+  it("answers E_BASE_CHANGED with the conflicting paths and writes nothing", async () => {
+    const roundId = await decide("a");
+    await h.call("twin_write", {
+      files: [
+        { path: "screens/home.html", html: "<h1>Changed</h1>" },
+        { path: "screens/intro.html", html: "<p>New</p>" },
+      ],
+    });
+    const a = errorOf(await merge({ roundId }));
+    expect(a.code).toBe("E_BASE_CHANGED");
+    expect(a.hint).toContain("screens/home.html");
+    expect(a.hint).not.toContain("intro");
+    expect(errorOf(await merge({ roundId, itemId: "b" })).hint).toContain("screens/intro.html");
+    expect(errorOf(await merge({ roundId, itemId: "c" })).code).toBe("E_SCHEMA");
+    expect((await versions()).map((l) => l.v)).toEqual([1, 2]);
+    expect(await awaitFeedback(roundId)).toMatchObject({ status: "complete" });
+  });
+
+  it("merges a current winner without a new version", async () => {
+    const roundId = await decide("current");
+    expect((await merge({ roundId })).structuredContent).toEqual({ version: 1 });
+    expect((await versions()).map((l) => l.v)).toEqual([1]);
+    const got = tools.get_round.output.parse(
+      (await h.call("get_round", { roundId })).structuredContent,
+    );
+    expect(got.round.status).toBe("merged");
+  });
+});

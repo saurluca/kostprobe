@@ -167,7 +167,11 @@ export const tools = {
     }),
   },
   twin_write: {
-    input: input({ files: z.array(TwinFile).min(1), note: z.string().max(200).optional() }),
+    input: input({
+      files: z.array(TwinFile).min(1),
+      note: z.string().max(200).optional(),
+      replace: z.boolean().optional(),
+    }),
     output: z.strictObject({
       version: z.number().int().nonnegative(),
       warnings: z.array(CheckIssue),

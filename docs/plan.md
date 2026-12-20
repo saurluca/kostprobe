@@ -82,10 +82,10 @@ The loop in its simplest form, end to end.
 
 The core value.
 
-- [ ] **P2-1 Versions.**
-  - `versions.jsonl`, `.objects/`, detecting manual edits, rollback (`twin_read({version})`).
+- [x] **P2-1 Versions.**
+  - `versions.jsonl`, `.objects/`, detecting manual edits, rollback (`twin_read({version})` then `twin_write({files, replace: true})`).
   - **Done when:** unit tests cover creating, reading and rolling back versions and the manual-edit version.
-- [ ] **P2-2 `merge_round`.**
+- [x] **P2-2 `merge_round`.**
   - Branch copies per item, base-hash check, `E_BASE_CHANGED`; copies the winner's branch files (tweaks were already applied on submit) into `twin/`.
   - **Done when:** tests cover a clean merge, a conflict listing the paths, a merge creating a version with `roundId`, and a `current` winner setting status `merged` without a new version.
 - [ ] **P2-3 Taste ledger.**
