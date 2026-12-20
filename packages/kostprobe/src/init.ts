@@ -17,21 +17,37 @@ Before building a new UI feature or a broad design change, follow the kostprobe 
 Treat the accepted taste rules in \`kostprobe/taste/taste.md\` as requirements.
 ${END}`;
 
-const MCP_JSON = `{ "mcpServers": { "kostprobe": { "command": "npx", "args": ["-y", "kostprobe", "mcp"] } } }`;
-const SNIPPETS = `MCP config (pick your agent):
-  Claude Code:  claude mcp add kostprobe -- npx -y kostprobe mcp
-                (or in .mcp.json: ${MCP_JSON})
+/**
+ * The command that starts the MCP server: `npx -y kostprobe mcp` when run through npx, else this
+ * CLI by absolute path (a local build or a global install), so the snippet never fetches a package
+ * that may not be the one running now.
+ */
+export function mcpCommand(cliPath?: string): [string, ...string[]] {
+  return !cliPath || /[\\/]_npx[\\/]/.test(cliPath)
+    ? ["npx", "-y", "kostprobe", "mcp"]
+    : ["node", cliPath, "mcp"];
+}
+
+function snippets([command, ...args]: [string, ...string[]]): string {
+  const json = JSON.stringify({ mcpServers: { kostprobe: { command, args } } });
+  const shell = [command, ...args].map((a) => (/[\s"']/.test(a) ? JSON.stringify(a) : a)).join(" ");
+  return `MCP config (pick your agent):
+  Claude Code:  claude mcp add kostprobe -- ${shell}
+                (or in .mcp.json: ${json})
   Codex:        in ~/.codex/config.toml:
                 [mcp_servers.kostprobe]
-                command = "npx"
-                args = ["-y", "kostprobe", "mcp"]
-  Cursor:       in .cursor/mcp.json: ${MCP_JSON}
+                command = ${JSON.stringify(command)}
+                args = ${JSON.stringify(args)}
+  Cursor:       in .cursor/mcp.json: ${json}
 `;
+}
 
 export interface InitOptions {
   root: string;
   env: NodeJS.ProcessEnv;
   lean: boolean;
+  /** Path of the running CLI; decides the MCP command in the printed snippets. */
+  cliPath?: string;
   /** --yes: accept the AGENTS.md change without asking. */
   yes: boolean;
   /** Asks a y/N question; only set on a TTY. */
@@ -175,5 +191,5 @@ export async function init(o: InitOptions): Promise<void> {
       o.out(`✗ skipped AGENTS.md${o.ask ? "" : " (not a terminal; re-run with --yes to apply)"}\n`);
   }
 
-  o.out(`\n${SNIPPETS}`);
+  o.out(`\n${snippets(mcpCommand(o.cliPath))}`);
 }

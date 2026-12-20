@@ -2,6 +2,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { mcpCommand } from "../../src/init.ts";
 import { type Io, run } from "../../src/main.ts";
 import { Config } from "../../src/schema/files.ts";
 import { linkNodeModules } from "../helpers/link.ts";
@@ -131,5 +132,16 @@ describe("init", () => {
     const dir = await mkdtemp(join(tmpdir(), "kp-init-none-"));
     await expect(init(dir, ["--yes"])).rejects.toMatchObject({ code: "E_TAILWIND" });
     await expect(readdir(dir)).resolves.toEqual([]);
+  });
+});
+
+describe("mcpCommand", () => {
+  it("uses npx only when running from the npx cache", () => {
+    expect(mcpCommand("/home/u/.npm/_npx/ab12/node_modules/kostprobe/dist/cli.js")[0]).toBe("npx");
+    expect(mcpCommand("/src/kostprobe/dist/cli.js")).toEqual([
+      "node",
+      "/src/kostprobe/dist/cli.js",
+      "mcp",
+    ]);
   });
 });

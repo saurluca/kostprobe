@@ -235,6 +235,15 @@ describe("ensureDaemon", () => {
     expect(a).toEqual(b);
   });
 
+  it("starts on first run, when the home does not exist yet", async () => {
+    home = join(home, "fresh"); // Inside the test's temp dir, not created yet.
+    const s = starter();
+    expect((await ensureDaemon({ home, version: "1.0.0", start: s.start })).port).toBeGreaterThan(
+      0,
+    );
+    expect(s.spawns).toBe(1);
+  });
+
   it("reuses a running daemon", async () => {
     const d = await start();
     const s = starter();

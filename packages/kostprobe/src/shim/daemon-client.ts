@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, openSync } from "node:fs";
-import { open, readFile, rm, stat } from "node:fs/promises";
+import { mkdir, open, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { KpError } from "../errors.ts";
@@ -66,6 +66,7 @@ export function spawnDaemon(home: string, cliPath: string): void {
 /** Create the spawn lock with O_EXCL. False if another shim holds a fresh one. */
 async function takeSpawnLock(home: string): Promise<boolean> {
   const p = spawnLockPath(home);
+  await mkdir(home, { recursive: true, mode: 0o700 }); // First run: the home may not exist yet.
   try {
     await (await open(p, "wx", 0o600)).close();
     return true;

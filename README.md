@@ -4,7 +4,23 @@
 
 A local-first MCP server and web UI for coding agents. Before the agent writes production code, you pick between clickable prototypes. Your taste is remembered in git, so you decide each thing only once.
 
-Status: specified, not built yet. Nothing to install.
+Status: Phases 1–2 work (twin, rounds, merge, taste memory). Not on npm yet; run it from source.
+
+## Try it (from source)
+
+```sh
+git clone https://github.com/saurluca/kostprobe && cd kostprobe
+bun install && bun run build
+cd /path/to/your/app && node /path/to/kostprobe/packages/kostprobe/dist/cli.js init
+```
+
+`init` prints the MCP command for your agent, for example:
+
+```sh
+claude mcp add kostprobe -- node /path/to/kostprobe/packages/kostprobe/dist/cli.js mcp
+```
+
+Then ask your agent for options on a screen. It opens a round in your browser; you pick, it merges.
 
 | Doc | What |
 |---|---|

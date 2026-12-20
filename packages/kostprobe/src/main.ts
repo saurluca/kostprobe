@@ -82,6 +82,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         root: io.cwd ?? process.cwd(),
         env: io.env,
         lean: rest.includes("--lean"),
+        cliPath: io.cliPath,
         yes: rest.includes("--yes"),
         ask: io.ask,
         out: io.out,
