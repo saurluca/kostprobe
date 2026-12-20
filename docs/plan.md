@@ -88,11 +88,11 @@ The core value.
 - [ ] **P2-2 `merge_round`.**
   - Branch copies per item, base-hash check, `E_BASE_CHANGED`; copies the winner's branch files (tweaks were already applied on submit) into `twin/`.
   - **Done when:** tests cover a clean merge, a conflict listing the paths, a merge creating a version with `roundId`, and a `current` winner setting status `merged` without a new version.
-- [ ] **P2-3 Taste ledger.**
+- [x] **P2-3 Taste ledger.**
   - `rules.json`, strength, decay, stale and conflicts derived on read, `taste.md` rendering.
   - `get_taste`, `propose_rules` (new rules and evidence via `ruleId`), `PATCH /api/projects/<projectId>/rules/<id>`.
   - **Done when:** unit tests use fake time for decay and staleness, a conflict appears for "against" evidence on a strong rule, and `taste.md` matches its golden file.
-- [ ] **P2-4 Taste UI.** Proposed rules after submit (accept, edit or reject), and the `/taste` page.
+- [x] **P2-4 Taste UI.** Proposed rules after submit (accept, edit or reject), and the `/taste` page.
   - **Done when:** the E2E below passes.
 - [ ] **P2-5 Tailwind v3 and NativeWind v4 adapters.**
   - PostCSS path, NativeWind preset, shims for RN-only helpers (warn on unknown ones), `@font-face` generated from `config.fonts`.

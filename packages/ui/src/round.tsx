@@ -11,6 +11,7 @@ import {
   type Reason,
   submitEvents,
 } from "./logic.ts";
+import { RoundRules } from "./taste.tsx";
 
 export const Notice = ({ children }: { children: ComponentChildren }) => (
   <p role="alert" class="mx-auto my-8 max-w-xl rounded-lg border border-stone-300 bg-white p-4">
@@ -142,6 +143,10 @@ export function RoundView(props: { token: string; projectId: string; roundId: st
           )}
         </div>
       </section>
+
+      {(done === "submitted" || round.status === "complete" || round.status === "merged") && (
+        <RoundRules token={token} projectId={projectId} roundId={roundId} />
+      )}
 
       <div class="mx-auto flex max-w-max gap-6 overflow-x-auto px-4 py-6">
         {cols.map((c, i) => {
