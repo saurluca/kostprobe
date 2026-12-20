@@ -4,6 +4,11 @@
     "packages/kostprobe": {
       "project": ["src/**/*.ts", "test/**/*.ts"],
       "ignoreDependencies": ["alpinejs"]
+    },
+    "packages/ui": {
+      "entry": ["src/main.tsx"],
+      "project": ["src/**/*.{ts,tsx,css}", "test/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["jsdom"]
     }
   },
   "ignoreExportsUsedInFile": true,

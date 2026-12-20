@@ -13,6 +13,7 @@ import { lockfilePath, probe, readLockfile } from "../shim/daemon-client.ts";
 import { loadTailwind, type Tailwind } from "../tailwind/v4.ts";
 import { readJson, writeAtomic } from "./files.ts";
 import { protoHandler, viewKey } from "./proto.ts";
+import { serveUi } from "./ui.ts";
 
 const MAX_BODY_BYTES = 32 * 1024 * 1024; // Rounds carry base64 assets.
 const IDLE_BEFORE_EXIT_MS = 2000;
@@ -188,6 +189,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       });
       if (reply !== undefined) return json(res, 200, reply);
     }
+    if (req.method === "GET" && (await serveUi(res, path, `http://127.0.0.1:${protoPort}`))) return;
     return json(res, 404, { ok: false });
   }
 

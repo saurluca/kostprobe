@@ -21,7 +21,7 @@
   ],
   "scripts": {
     "build": "tsdown",
-    "pack:check": "publint"
+    "pack:check": "publint && node -e \"require('node:fs').accessSync('dist/ui/index.html')\""
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.6.0",

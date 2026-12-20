@@ -41,6 +41,26 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/ui/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/daemon/**"],
+                    "message": "The UI shares types through src/schema only (engineering.md §1)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }
