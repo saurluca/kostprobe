@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kostprobe — click prototype (Phase 0)</title>
+<!-- Phase 0 only: CDN Tailwind + Alpine so this opens straight from disk. The real UI is built in P1-9. -->
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
+<style type="text/tailwindcss">
+  @theme { --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif; }
+  .phone { width: 300px; height: 560px; }
+  .sel { outline: 2px solid #6366f1; outline-offset: 2px; border-radius: 6px; }
+  [x-cloak] { display: none !important; }
+</style>
+</head>
+<body class="bg-stone-100 text-stone-900 antialiased font-sans" x-data="app()" @keydown.window="key($event)">
+
+<!-- Prototype switches: the open design questions. Not part of the product. -->
+<div class="bg-stone-900 text-stone-100 text-xs flex flex-wrap items-center gap-x-5 gap-y-1 px-5 py-2">
+  <span class="font-semibold text-amber-300">Prototype switches</span>
+  <label>Screen <select x-model="view" class="ml-1 rounded bg-stone-800 px-1.5 py-0.5">
+    <option value="inbox">Inbox</option><option value="round">Round view</option>
+    <option value="learned">After submit: rules</option><option value="taste">Taste page</option>
+    <option value="share">Shared vote page (phone)</option></select></label>
+  <label>Reason chips <select x-model="chipSet" class="ml-1 rounded bg-stone-800 px-1.5 py-0.5">
+    <option value="feel">A · feel words</option><option value="iwish">B · I like / I wish / What if</option>
+    <option value="none">C · note only</option></select></label>
+  <label>Tweak panel <select x-model="tweakPlace" class="ml-1 rounded bg-stone-800 px-1.5 py-0.5">
+    <option value="drawer">Right drawer</option><option value="float">Floating in phone</option>
+    <option value="bar">Bottom bar</option></select></label>
+  <label>Taste page first <select x-model="tasteFirst" class="ml-1 rounded bg-stone-800 px-1.5 py-0.5">
+    <option value="proposed">Proposed rules</option><option value="strong">Strongest rules</option>
+    <option value="conflicts">Conflicts</option></select></label>
+  <span class="text-stone-400">Round keys: 1–3 focus · Enter pick · R note · T tweak · ⌘/Ctrl+Enter submit</span>
+</div>
+
+<!-- Top bar -->
+<header class="h-12 bg-white border-b border-stone-200 flex items-center px-5 gap-6 text-sm" x-show="view!=='share'">
+  <span class="font-semibold tracking-tight">kostprobe</span>
+  <nav class="flex gap-1">
+    <button @click="view='inbox'" :class="view==='inbox'?'bg-stone-100 font-medium':''" class="px-3 py-1 rounded-md">Inbox <span class="ml-1 rounded-full bg-indigo-600 text-white text-[10px] px-1.5">2</span></button>
+    <button @click="view='taste'" :class="view==='taste'?'bg-stone-100 font-medium':''" class="px-3 py-1 rounded-md">Taste</button>
+  </nav>
+  <span class="ml-auto text-stone-400 text-xs">127.0.0.1:47110</span>
+</header>
+
+<!-- ============ INBOX ============ -->
+<main x-show="view==='inbox'" x-cloak class="max-w-2xl mx-auto py-10 px-5">
+  <h1 class="text-xl font-semibold">Waiting for you</h1>
+  <p class="text-sm text-stone-500 mt-1">Only real decisions land here. Small changes never do.</p>
+  <ul class="mt-6 space-y-3">
+    <li><button @click="view='round'" class="w-full text-left rounded-xl bg-white border border-stone-200 p-4 hover:border-indigo-400 hover:shadow-sm transition">
+      <div class="flex items-center gap-2 text-xs text-stone-500"><span class="rounded bg-stone-100 px-1.5 py-0.5 font-mono">my-app</span><span>claude-code · feature/settings</span><span class="ml-auto">2 min ago</span></div>
+      <div class="mt-2 font-medium">Settings screen layout</div>
+      <div class="text-sm text-stone-600 mt-0.5">Grouped list or cards? 2 options · agent recommends <b>A</b></div>
+    </button></li>
+    <li><div class="rounded-xl bg-white border border-stone-200 p-4 opacity-70">
+      <div class="flex items-center gap-2 text-xs text-stone-500"><span class="rounded bg-stone-100 px-1.5 py-0.5 font-mono">landing</span><span>codex · main</span><span class="ml-auto">1 h ago</span></div>
+      <div class="mt-2 font-medium">Hero headline tone</div>
+      <div class="text-sm text-stone-600 mt-0.5">1 option vs current · shared, 3 votes in</div>
+    </div></li>
+  </ul>
+</main>
+
+<!-- ============ ROUND VIEW ============ -->
+<main x-show="view==='round'" x-cloak class="pb-28" :class="tweak && tweakPlace==='drawer' ? 'mr-80' : ''">
+  <div class="max-w-6xl mx-auto px-5 pt-6">
+    <div class="flex items-start gap-4">
+      <div class="flex-1">
+        <div class="text-xs text-stone-500"><span class="font-mono">my-app</span> · round r-20261220-k3f7qa</div>
+        <h1 class="text-xl font-semibold mt-1">Settings screen layout</h1>
+        <p class="text-sm text-stone-600 mt-1 max-w-2xl">Settings grew to 14 entries. Should they be a grouped list (fast to scan) or cards (easier to find rare ones)? Everything else stays as in v3.</p>
+      </div>
+      <button @click="tweak=!tweak" :class="tweak?'bg-indigo-600 text-white':'bg-white border border-stone-300'" class="text-sm rounded-lg px-3 py-1.5">Tweak <kbd class="opacity-60">T</kbd></button>
+      <button class="text-sm rounded-lg px-3 py-1.5 bg-white border border-stone-300">Share <kbd class="opacity-60">S</kbd></button>
+    </div>
+
+    <div class="mt-6 flex gap-6 justify-center">
+      <template x-for="(col, i) in cols" :key="col.id">
+        <section class="flex flex-col items-center" @click="focus=i">
+          <div class="flex items-center gap-2 h-7 text-sm">
+            <span class="font-medium" x-text="col.title"></span>
+            <span x-show="col.rec" class="text-[11px] rounded-full bg-indigo-50 text-indigo-700 px-2 py-0.5">Agent's pick</span>
+            <span x-show="pick===col.id" class="text-[11px] rounded-full bg-emerald-600 text-white px-2 py-0.5">Your pick</span>
+          </div>
+          <p class="text-xs text-stone-500 h-8 w-[300px] text-center" x-text="col.bet"></p>
+          <!-- phone frame -->
+          <div class="phone rounded-[2.2rem] bg-stone-900 p-2.5 shadow-lg transition"
+               :class="[focus===i ? 'ring-4 ring-indigo-300' : '', pick===col.id ? 'ring-4 ring-emerald-400' : '']">
+            <div class="h-full w-full rounded-[1.7rem] bg-white overflow-hidden relative">
+              <div class="h-8 flex items-center justify-between px-5 text-[11px] font-semibold"><span>9:41</span><span>●●●</span></div>
+              <!-- CURRENT -->
+              <div x-show="col.id==='current'" class="px-4">
+                <h2 class="text-2xl font-bold mt-2">Settings</h2>
+                <template x-for="s in settings"><div class="py-3 border-b border-stone-100 text-sm flex justify-between"><span x-text="s"></span><span class="text-stone-300">›</span></div></template>
+              </div>
+              <!-- A: grouped list -->
+              <div x-show="col.id==='a'" class="bg-stone-100 h-full px-3">
+                <h2 class="text-2xl font-bold mt-2 px-1" @click.stop="select($event,'title')" :class="selected==='title'?'sel':''">Settings</h2>
+                <template x-for="g in groups">
+                  <div>
+                    <div class="text-[11px] uppercase tracking-wide text-stone-500 mt-4 mb-1 px-2" x-text="g.name"></div>
+                    <div class="rounded-xl bg-white" :class="[pad, selected==='group' ? 'sel' : '']" @click.stop="select($event,'group')">
+                      <template x-for="(s,j) in g.items"><div class="py-2.5 text-sm flex justify-between" :class="j? 'border-t border-stone-100':''"><span x-text="s"></span><span class="text-stone-300">›</span></div></template>
+                    </div>
+                  </div>
+                </template>
+              </div>
+              <!-- B: cards -->
+              <div x-show="col.id==='b'" class="px-3">
+                <h2 class="text-2xl font-bold mt-2 px-1">Settings</h2>
+                <div class="grid grid-cols-2 gap-2 mt-3">
+                  <template x-for="g in groups.concat([{name:'Storage',items:['Storage','Downloads']}])"><div class="rounded-2xl bg-indigo-50 p-3 h-24 flex flex-col justify-between"><span class="text-lg">⚙︎</span><span class="text-sm font-medium" x-text="g.name"></span><span class="text-[11px] text-stone-500" x-text="g.items.length+' settings'"></span></div></template>
+                </div>
+              </div>
+              <!-- floating tweak inspector -->
+              <div x-show="tweak && tweakPlace==='float' && selected && col.id==='a'" class="absolute left-3 right-3 bottom-3 rounded-xl bg-stone-900/95 text-white text-xs p-3 shadow-xl" @click.stop>
+                <template x-if="true"><div x-html="tweakBody()"></div></template>
+              </div>
+            </div>
+          </div>
+          <!-- feedback under column -->
+          <div class="w-[300px] mt-3" x-show="col.id!=='current' || chipSet!=='none'">
+            <div class="flex flex-wrap gap-1.5" x-show="chipSet!=='none'">
+              <template x-for="c in chips()"><button @click.stop="toggleChip(col.id,c)" :class="(reasons[col.id]||[]).includes(c)?'bg-stone-900 text-white border-stone-900':'bg-white border-stone-300 text-stone-700'" class="text-xs rounded-full border px-2.5 py-1" x-text="c"></button></template>
+            </div>
+            <textarea x-show="noteOpen===col.id || chipSet==='none'" placeholder="Note (optional)" class="mt-2 w-full text-sm rounded-lg border border-stone-300 p-2 h-16"></textarea>
+            <button x-show="noteOpen!==col.id && chipSet!=='none'" @click.stop="noteOpen=col.id" class="mt-2 text-xs text-stone-500 underline">+ note <kbd>R</kbd></button>
+          </div>
+        </section>
+      </template>
+    </div>
+  </div>
+
+  <!-- tweak drawer -->
+  <aside x-show="tweak && tweakPlace==='drawer'" x-cloak class="fixed right-0 top-28 bottom-16 w-80 bg-white border-l border-stone-200 p-4 text-sm overflow-auto">
+    <div class="font-semibold">Tweak</div>
+    <p class="text-xs text-stone-500 mt-1" x-show="!selected">Click an element in option A (a group box or the title) to see its classes.</p>
+    <div x-show="selected" x-html="tweakBody(true)"></div>
+  </aside>
+  <!-- tweak bottom bar -->
+  <div x-show="tweak && tweakPlace==='bar'" x-cloak class="fixed left-0 right-0 bottom-16 bg-white border-t border-stone-200 px-6 py-2 text-sm">
+    <span x-show="!selected" class="text-stone-500 text-xs">Click an element in option A to tweak it.</span>
+    <div x-show="selected" x-html="tweakBody(true)" class="flex gap-6 items-center"></div>
+  </div>
+
+  <!-- bottom decision bar -->
+  <footer class="fixed bottom-0 left-0 right-0 h-16 bg-white border-t border-stone-200 flex items-center gap-4 px-6 text-sm">
+    <span class="text-stone-500">Pick</span>
+    <div class="flex gap-1">
+      <template x-for="(col,i) in cols"><button @click="pickIt(col.id)" :class="pick===col.id?'bg-emerald-600 text-white':'bg-stone-100'" class="rounded-md px-3 py-1.5"><span x-text="col.short"></span> <kbd class="opacity-50" x-text="i+1"></kbd></button></template>
+    </div>
+    <span class="text-stone-500 ml-4">Direction</span>
+    <div class="flex rounded-lg bg-stone-100 p-0.5">
+      <template x-for="d in ['on track','refine','rethink']"><button @click="dir=d" :class="dir===d?'bg-white shadow-sm':''" class="rounded-md px-3 py-1" x-text="d"></button></template>
+    </div>
+    <button @click="view='inbox'" class="ml-auto text-stone-500 hover:text-stone-800">Cancel round</button>
+    <button @click="submit()" :disabled="!pick" :class="pick?'bg-stone-900 text-white':'bg-stone-200 text-stone-400'" class="rounded-lg px-4 py-2 font-medium">Submit <kbd class="opacity-60">⌘↵</kbd></button>
+  </footer>
+</main>
+
+<!-- ============ AFTER SUBMIT: PROPOSED RULES ============ -->
+<main x-show="view==='learned'" x-cloak class="max-w-xl mx-auto py-12 px-5">
+  <div class="rounded-2xl bg-white border border-stone-200 p-6">
+    <div class="text-emerald-700 text-sm font-medium">✓ Sent to the agent · picked <span x-text="pick||'A'"></span> · <span x-text="dir"></span></div>
+    <h2 class="text-lg font-semibold mt-3">The agent wants to remember</h2>
+    <p class="text-sm text-stone-500">So you never have to say it again. Accept, edit or reject.</p>
+    <template x-for="r in proposed">
+      <div class="mt-4 rounded-xl border border-stone-200 p-3">
+        <div class="text-sm font-medium" x-text="r.text"></div>
+        <div class="text-xs text-stone-500 mt-1" x-text="r.why"></div>
+        <div class="flex gap-2 mt-3 text-xs">
+          <button @click="r.state='accepted'" :class="r.state==='accepted'?'bg-emerald-600 text-white':'bg-stone-100'" class="rounded-md px-2.5 py-1">Accept</button>
+          <button class="rounded-md px-2.5 py-1 bg-stone-100">Edit</button>
+          <button @click="r.state='rejected'" :class="r.state==='rejected'?'bg-rose-600 text-white':'bg-stone-100'" class="rounded-md px-2.5 py-1">Reject</button>
+        </div>
+      </div>
+    </template>
+    <button @click="view='inbox'" class="mt-6 text-sm text-stone-600 underline">Back to inbox</button>
+  </div>
+</main>
+
+<!-- ============ TASTE PAGE ============ -->
+<main x-show="view==='taste'" x-cloak class="max-w-3xl mx-auto py-10 px-5">
+  <h1 class="text-xl font-semibold">Taste · my-app</h1>
+  <p class="text-sm text-stone-500 mt-1">What the agent reads before it designs. Stored in <code>kostprobe/taste/</code>, in git.</p>
+  <template x-for="sec in tasteSections()">
+    <section class="mt-8">
+      <h2 class="text-xs uppercase tracking-wide text-stone-500 font-semibold" x-text="sec.title"></h2>
+      <template x-for="r in sec.rules">
+        <div class="mt-2 rounded-xl bg-white border p-3 flex items-center gap-4" :class="sec.kind==='conflict'?'border-amber-300':'border-stone-200'">
+          <div class="flex-1">
+            <div class="text-sm" x-text="r.text"></div>
+            <div class="text-xs text-stone-500 mt-0.5" x-text="r.meta"></div>
+          </div>
+          <div class="w-24" x-show="sec.kind!=='proposed'">
+            <div class="h-1.5 rounded-full bg-stone-100"><div class="h-1.5 rounded-full bg-indigo-500" :style="'width:'+r.s*100+'%'"></div></div>
+            <div class="text-[10px] text-stone-400 mt-1 text-right" x-text="'strength '+r.s"></div>
+          </div>
+          <div x-show="sec.kind==='proposed'" class="flex gap-1 text-xs"><button class="rounded-md px-2 py-1 bg-emerald-600 text-white">Accept</button><button class="rounded-md px-2 py-1 bg-stone-100">Reject</button></div>
+          <div x-show="sec.kind==='conflict'" class="flex gap-1 text-xs"><button class="rounded-md px-2 py-1 bg-stone-100">Keep</button><button class="rounded-md px-2 py-1 bg-stone-100">Retire</button></div>
+        </div>
+      </template>
+    </section>
+  </template>
+  <details class="mt-8 text-sm text-stone-500"><summary>2 stale rules (not confirmed in 6 months)</summary><p class="mt-2">Prefer serif headlines · Use emoji in empty states</p></details>
+</main>
+
+<!-- ============ SHARED VOTE PAGE (phone) ============ -->
+<main x-show="view==='share'" x-cloak class="min-h-screen flex justify-center py-6">
+  <div class="w-[390px] rounded-3xl bg-white shadow-xl overflow-hidden">
+    <div class="p-5">
+      <div class="text-xs text-stone-500">Shared by the owner · expires in 3 days</div>
+      <h1 class="text-lg font-semibold mt-1">Settings screen layout</h1>
+      <p class="text-sm text-stone-600 mt-1">Which feels better to you? Your vote advises; the owner decides.</p>
+    </div>
+    <div class="flex gap-3 overflow-x-auto px-5 pb-3 snap-x">
+      <template x-for="col in cols"><button @click="vote=col.id" class="snap-center shrink-0 w-56 h-80 rounded-2xl border-2 p-3 text-left" :class="vote===col.id?'border-indigo-600 bg-indigo-50':'border-stone-200'">
+        <div class="text-sm font-medium" x-text="col.title"></div>
+        <div class="text-xs text-stone-500 mt-1" x-text="col.bet"></div>
+        <div class="mt-3 h-48 rounded-xl bg-stone-100 grid place-items-center text-xs text-stone-400">live prototype</div>
+      </button></template>
+    </div>
+    <div class="px-5 pb-6 space-y-2" x-show="!voted">
+      <input placeholder="Your name" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm">
+      <textarea placeholder="Why? (optional)" class="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm h-16"></textarea>
+      <button @click="voted=!!vote" :class="vote?'bg-stone-900 text-white':'bg-stone-200 text-stone-400'" class="w-full rounded-lg py-2.5 font-medium">Vote</button>
+    </div>
+    <div x-show="voted" class="px-5 pb-8 text-center text-sm text-emerald-700">Thanks — the owner will decide.</div>
+  </div>
+</main>
+
+<script>
+function app() {
+  return {
+    view: 'inbox', focus: 1, pick: null, dir: 'on track', tweak: false, selected: null, noteOpen: null,
+    chipSet: 'feel', tweakPlace: 'drawer', tasteFirst: 'proposed', reasons: {}, vote: null, voted: false,
+    pads: ['px-2', 'px-3', 'px-4', 'px-5', 'px-6'], padIdx: 1,
+    get pad() { return this.pads[this.padIdx]; },
+    cols: [
+      { id: 'current', short: 'Current', title: 'Current (v3)', bet: 'One long list, as today.' },
+      { id: 'a', short: 'A', title: 'A · Grouped list', bet: 'Scanning beats browsing for settings.', rec: true },
+      { id: 'b', short: 'B', title: 'B · Cards', bet: 'Cards make rarely used settings findable.' },
+    ],
+    settings: ['Account', 'Notifications', 'Privacy', 'Appearance', 'Language', 'Storage', 'Help', 'About'],
+    groups: [
+      { name: 'You', items: ['Account', 'Privacy'] },
+      { name: 'App', items: ['Notifications', 'Appearance', 'Language'] },
+      { name: 'Support', items: ['Help', 'About'] },
+    ],
+    proposed: [
+      { text: 'Group settings-like lists into labelled sections', why: 'You picked A over one long list: "easier to scan".', state: null },
+      { text: 'Avoid tinted card backgrounds on dense screens', why: 'You marked B "too busy".', state: null },
+    ],
+    chips() {
+      return { feel: ['too busy', 'too plain', 'off-brand', 'unclear', 'copy', 'love it'],
+               iwish: ['I like…', 'I wish…', 'What if…'], none: [] }[this.chipSet];
+    },
+    toggleChip(id, c) { const r = this.reasons[id] || []; this.reasons[id] = r.includes(c) ? r.filter(x => x !== c) : [...r, c]; },
+    pickIt(id) { this.pick = id; this.dir = id === 'a' ? 'on track' : 'refine'; },
+    submit() { if (this.pick) this.view = 'learned'; },
+    select(e, what) { if (this.tweak) this.selected = what; },
+    tweakBody(wide) {
+      const cls = `rounded-xl bg-white ${this.pad}`;
+      return `<div class="${wide ? 'mt-3 space-y-3' : 'space-y-2'}">
+        <div class="text-[11px] opacity-70 font-mono">${cls}</div>
+        <div class="flex items-center gap-2"><span class="w-16 opacity-70">spacing</span>
+          <button class="px-2 rounded bg-stone-200 text-stone-900" @click.stop="padIdx=Math.max(0,padIdx-1)">←</button>
+          <span class="font-mono">${this.pad}</span>
+          <button class="px-2 rounded bg-stone-200 text-stone-900" @click.stop="padIdx=Math.min(4,padIdx+1)">→</button></div>
+        <div class="flex items-center gap-2"><span class="w-16 opacity-70">radius</span><span class="font-mono">rounded-xl</span></div>
+        <div class="flex items-center gap-2"><span class="w-16 opacity-70">colour</span><span class="font-mono">bg-white</span></div>
+        <div class="text-[11px] opacity-60">Double-click text to edit it. Changes become a class diff on submit.</div></div>`;
+    },
+    tasteSections() {
+      const s = {
+        proposed: { title: 'To review', kind: 'proposed', rules: [{ text: 'Group settings-like lists into labelled sections', meta: 'from r-20261220-k3f7qa' }] },
+        conflicts: { title: 'Conflicts', kind: 'conflict', rules: [{ text: 'Prefer cards for navigation hubs', meta: 'strong, but you just picked a list over cards', s: 0.7 }] },
+        strong: { title: 'Visual · strongest first', kind: 'accepted', rules: [
+          { text: 'Use at most one accent colour per screen', meta: 't1 · global · 6 rounds', s: 0.9 },
+          { text: 'Buttons say what happens ("Save changes", not "OK")', meta: 't2 · copy · 4 rounds', s: 0.8 },
+          { text: 'Generous vertical rhythm: section gaps ≥ 24px', meta: 't4 · global · 3 rounds', s: 0.7 }] },
+      };
+      const order = { proposed: ['proposed', 'conflicts', 'strong'], strong: ['strong', 'proposed', 'conflicts'], conflicts: ['conflicts', 'proposed', 'strong'] }[this.tasteFirst];
+      return order.map(k => s[k]);
+    },
+    key(e) {
+      if (this.view !== 'round' || ['TEXTAREA', 'INPUT', 'SELECT'].includes(e.target.tagName)) return;
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') return this.submit();
+      if (['1', '2', '3'].includes(e.key)) this.focus = +e.key - 1;
+      else if (e.key === 'Enter') this.pickIt(this.cols[this.focus].id);
+      else if (e.key.toLowerCase() === 'r') { e.preventDefault(); this.noteOpen = this.cols[this.focus].id; }
+      else if (e.key.toLowerCase() === 't') this.tweak = !this.tweak;
+    },
+  };
+}
+</script>
+</body>
+</html>
