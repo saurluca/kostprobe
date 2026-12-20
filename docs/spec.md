@@ -202,13 +202,14 @@ Tool behaviour:
 ## 4. Shim ↔ daemon HTTP API (internal)
 
 - The base is `http://127.0.0.1:<port>`.
-- **Auth:** `/api/*`, `/rpc` and `/events` require the header `Authorization: Bearer <token>` from `~/.kostprobe/daemon.json`. The static UI routes (`/`, `/r/*`, `/taste`, `/assets/*`) need no token.
+- **Auth:** `/api/*`, `/rpc`, `/events` and `/shutdown` require the header `Authorization: Bearer <token>` from `~/.kostprobe/daemon.json`. The static UI routes (`/`, `/r/*`, `/taste`, `/assets/*`) need no token.
 - The daemon rejects a `Host` header that isn't `127.0.0.1:<port>`, and any cross-site `Origin`.
 
 | Method and path | Purpose |
 |---|---|
 | `GET /health` | `{ ok, version, pid }` |
-| `POST /rpc` | `{ tool, args, projectRoot }` returns the tool output. One endpoint for all tools, so the shim stays tiny. |
+| `POST /rpc` | `{ tool, args, projectRoot }` returns `{ ok: true, result }` or `{ ok: false, error: { code, message, hint } }`. One endpoint for all tools, so the shim stays tiny. |
+| `POST /shutdown` | `{ ok, deferred }`. Used by a shim of another version. `deferred: true` means the daemon exits later, once idle (see "Version mismatch"). |
 | `GET /`, `/r/<projectId>/<roundId>`, `/taste`, `/assets/*` | UI (static, no token). Opened as `/#t=<token>`; the UI keeps the token in sessionStorage and sends it as a bearer header. No cookies. |
 | `GET /api/rounds?status=` | rounds of all projects, newest first, for the inbox |
 | `GET /api/rounds/<projectId>/<roundId>` | `{ round, summary }` |
@@ -222,9 +223,9 @@ Tool behaviour:
 - **State:** files are the source of truth. The daemon's memory is a cache only.
 - **Start-up:**
   1. The shim reads the lockfile and calls `/health`.
-  2. If that fails, it creates `daemon.lock` with `O_EXCL`, spawns `kostprobe daemon` detached, polls `/health` for up to 5 s, then removes `daemon.lock`.
+  2. If that fails, it creates `daemon.lock` with `O_EXCL`, spawns `kostprobe daemon` detached (output to `~/.kostprobe/daemon.log`), polls `/health` for up to 5 s, then removes `daemon.lock`. A shim that finds a fresh `daemon.lock` waits for the other shim's daemon instead.
   3. A `daemon.lock` older than 10 s is stale.
-- **Version mismatch:** the shim asks the daemon to restart. The daemon does it once no round is open and the last request is more than 2 s old.
+- **Version mismatch:** the shim calls `POST /shutdown`. The daemon exits once no round is open, no request is in flight and the last request is more than 2 s old; it removes the lockfile only if the lockfile is still its own. While the reply says `deferred`, the shim keeps using the old daemon; otherwise it waits for it to exit and starts a new one.
 
 ## 5. Error codes
 

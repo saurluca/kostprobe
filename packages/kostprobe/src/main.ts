@@ -1,3 +1,6 @@
+import { spawn } from "node:child_process";
+import { kostprobeHome } from "./home.ts";
+import { daemonUrl, ensureDaemon, spawnDaemon } from "./shim/daemon-client.ts";
 import { VERSION } from "./version.ts";
 
 const USAGE = `kostprobe ${VERSION}
@@ -5,12 +8,65 @@ const USAGE = `kostprobe ${VERSION}
 Usage: kostprobe <command>
 
 Commands:
-  --version   print the version
+  daemon          run the daemon in the foreground (debugging)
+  open [--print]  start the daemon if needed and open the review UI (--print: only print the URL)
+  --version       print the version
 `;
 
-export function run(argv: readonly string[]): { code: number; out: string } {
-  const [cmd] = argv;
-  if (cmd === "--version" || cmd === "-v") return { code: 0, out: `${VERSION}\n` };
-  if (cmd === undefined || cmd === "--help" || cmd === "-h") return { code: 0, out: USAGE };
-  return { code: 2, out: `Unknown command: ${cmd}\n\n${USAGE}` };
+export interface Io {
+  env: NodeJS.ProcessEnv;
+  /** Path of the CLI entry, used to spawn `kostprobe daemon`. */
+  cliPath: string;
+  out: (s: string) => void;
+  err: (s: string) => void;
+}
+
+/** Runs one CLI command and returns its exit code. */
+export async function run(argv: readonly string[], io: Io): Promise<number> {
+  const [cmd, ...rest] = argv;
+  const home = kostprobeHome(io.env);
+  switch (cmd) {
+    case "--version":
+    case "-v":
+      io.out(`${VERSION}\n`);
+      return 0;
+    case undefined:
+    case "--help":
+    case "-h":
+      io.out(USAGE);
+      return 0;
+    case "daemon": {
+      // Lazy, so `mcp` and `open` start fast (engineering.md §2).
+      const { startDaemon } = await import("./daemon/server.ts");
+      const d = await startDaemon({ home, version: VERSION });
+      for (const sig of ["SIGINT", "SIGTERM"] as const) process.once(sig, () => void d.close());
+      io.err(`kostprobe daemon ${VERSION} on ${daemonUrl(d.lock, "/")} (pid ${d.lock.pid})\n`);
+      await d.closed;
+      return 0;
+    }
+    case "open": {
+      const lock = await ensureDaemon({
+        home,
+        version: VERSION,
+        start: () => spawnDaemon(home, io.cliPath),
+      });
+      const url = daemonUrl(lock, `/#t=${lock.token}`);
+      io.out(`${url}\n`);
+      if (!rest.includes("--print")) openBrowser(url);
+      return 0;
+    }
+    default:
+      io.err(`Unknown command: ${cmd}\n\n${USAGE}`);
+      return 2;
+  }
+}
+
+function openBrowser(url: string): void {
+  const [bin, args] =
+    process.platform === "darwin"
+      ? ["open", [url]]
+      : process.platform === "win32"
+        ? ["cmd", ["/c", "start", '""', url]]
+        : ["xdg-open", [url]];
+  spawn(bin, args, { detached: true, stdio: "ignore" }).unref();
 }

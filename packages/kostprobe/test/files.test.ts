@@ -4,13 +4,13 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   appendJsonl,
-  kostprobeHome,
   readJson,
   readJsonl,
   resolveInside,
   resolveTwinPath,
   writeAtomic,
 } from "../src/daemon/files.ts";
+import { kostprobeHome } from "../src/home.ts";
 
 let root: string;
 let outside: string;

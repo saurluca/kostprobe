@@ -42,7 +42,7 @@ The loop in its simplest form, end to end.
 - [x] **P1-3 Safe file layer.**
   - Path containment (realpath), atomic writes, JSONL append, `KOSTPROBE_HOME`.
   - **Done when:** tests cover traversal, symlink escape, NUL bytes, absolute paths and concurrent appends.
-- [ ] **P1-4 Daemon and shim lifecycle.**
+- [ ] **P1-4 Daemon and shim lifecycle.** (Code and tests done; tick once CI is green on macOS and Windows.)
   - Lockfile, `O_EXCL` spawn lock, health check, token, Host and Origin checks, version-mismatch restart.
   - `/rpc`, `/health`, `/events`.
   - **Done when:** the integration tests in engineering.md §4 pass (two shims racing leave one daemon; after `kill -9` the next start takes over; 401 and 403 cases), on Linux, macOS and Windows.

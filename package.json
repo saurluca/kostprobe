@@ -14,7 +14,7 @@
   ],
   "scripts": {
     "check": "biome check . && oxlint --type-aware && tsc -p tsconfig.json && knip && vitest run --project unit",
-    "check:full": "bun run check && vitest run && bun run build && bun run --cwd packages/kostprobe pack:check",
+    "check:full": "bun run check && bun run build && vitest run --coverage && bun run --cwd packages/kostprobe pack:check",
     "build": "bun run --cwd packages/kostprobe build",
     "test:e2e": "playwright test",
     "format": "biome check --write .",

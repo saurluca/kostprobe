@@ -1,14 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, open, readFile, realpath, rename, rm } from "node:fs/promises";
-import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { KpError } from "../errors.ts";
 import { type Format, load } from "../migrations/index.ts";
-
-/** `~/.kostprobe`, overridable with KOSTPROBE_HOME (tests). */
-export function kostprobeHome(env: NodeJS.ProcessEnv = process.env): string {
-  return env.KOSTPROBE_HOME ?? join(homedir(), ".kostprobe");
-}
 
 const TWIN_EXT = /\.(html|css|js|woff2|woff|ttf|otf|png|jpg|jpeg|webp|svg)$/i;
 
