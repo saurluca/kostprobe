@@ -1,0 +1,31 @@
+{
+  "name": "kostprobe",
+  "version": "0.0.0",
+  "description": "Show coding-agent prototypes to a human, learn their taste.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saurluca/kostprobe.git",
+    "directory": "packages/kostprobe"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "bin": {
+    "kostprobe": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "schemas",
+    "skills"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "pack:check": "publint"
+  },
+  "devDependencies": {
+    "publint": "0.3.25",
+    "tsdown": "0.23.11"
+  }
+}

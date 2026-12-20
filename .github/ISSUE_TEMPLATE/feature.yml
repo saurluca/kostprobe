@@ -1,0 +1,14 @@
+name: Feature request
+description: Suggest a change. Check docs/plan.md "Later" first.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Which problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to happen?

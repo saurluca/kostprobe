@@ -1,0 +1,28 @@
+{
+  "name": "kostprobe-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.15.1",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "check": "biome check . && oxlint --type-aware && tsc -p tsconfig.json && knip && vitest run --project unit",
+    "check:full": "pnpm check && vitest run && pnpm build && pnpm --filter kostprobe pack:check",
+    "build": "pnpm --filter kostprobe build",
+    "test:e2e": "playwright test",
+    "format": "biome check --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "5.1.2",
+    "knip": "6.57.0",
+    "lefthook": "2.3.3",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

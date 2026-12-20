@@ -20,6 +20,8 @@ Status: proposal, 20 Dec 2026. Based on [prd.md](prd.md) and the research in the
 
 ## 2. Key decisions
 
+The decisions below are recorded as ADRs in [`docs/adr/`](adr/).
+
 | # | Decision | Why | Rejected |
 |---|---|---|---|
 | D1 | **TypeScript on Node ≥22.12** (Node 20 is EOL since Apr 2026), distributed via npm (`npx -y kostprobe mcp`). Bun binaries later. Tooling: see [engineering.md](engineering.md). | Every agent user has Node; Tailwind config and Playwright are JS; MCP SDK v2 is the reference. | Rust (has to call Node for Tailwind anyway), Node SEA (experimental). |

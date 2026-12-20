@@ -32,7 +32,7 @@ docs/                      prd, architecture, spec, plan, engineering; docs/adr/
 | Concern | Pick | Notes |
 |---|---|---|
 | Runtime | Node ≥ 22.12 (`engines`) | CI runs Node 22, 24 and 26. Use Node APIs only; no `Bun.*`. |
-| Package manager | pnpm 10, committed `pnpm-lock.yaml`, `--frozen-lockfile` in CI | Dependency build scripts are blocked by default; allow-list only what's needed |
+| Package manager | pnpm 11 (`packageManager` field), committed `pnpm-lock.yaml`, `--frozen-lockfile` in CI | Dependency build scripts are blocked by default; allow-list only what's needed |
 | Language | TypeScript 7 (`tsc` for type checks only, `noEmit`) | strict flags below |
 | Bundler | tsdown (ESM, `platform: node`, `target: node22`, no `.d.ts`) | lazy `import()` the daemon from the `mcp` subcommand |
 | UI | Vite + Preact | built into `packages/ui/dist`, copied to `dist/ui` |
@@ -80,7 +80,7 @@ Every command runs non-interactively and exits non-zero on failure.
 
 | Command | What | Target time |
 |---|---|---|
-| `pnpm check` | `biome check` → `oxlint --type-aware` → `tsc -b` → `knip` → `vitest run --project unit` | < 30 s |
+| `pnpm check` | `biome check` → `oxlint --type-aware` → `tsc -p tsconfig.json` → `knip` → `vitest run --project unit` | < 30 s |
 | `pnpm check:full` | `check` plus the `integration`, `fixtures`, `worker` and `ui` projects, `playwright test`, `pnpm pack` checks (`publint`, `dist/ui/index.html` present), contract check | CI |
 | `pnpm test:e2e` | Playwright only | |
 | `pnpm contracts:update` | regenerate `contracts/tools.json` and `schemas/` | |

@@ -15,13 +15,9 @@ Each ticket is one PR, under ~400 changed lines. It starts with a failing test a
 | Real-app adapter in v1? | No. v1 verifies against the real app with `screenshot({url})`; an adapter is "Later". |
 | In-chat (MCP Apps) or browser tab? | Browser tab in v1. |
 
-## Verify before P1-1
+## Versions (verified)
 
-These version claims were researched in Dec 2026. Re-check each one before starting and fix the docs if one is wrong:
-- MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and spec 2026-07-28 are released and current.
-- TypeScript 7 supports `tsc -b` with `noEmit` as used in `pnpm check`.
-- Vitest 5 is released, with `test.projects`.
-- Cursor CLI's MCP tool timeout (assumed ~60 s; `await_feedback` returns within 45 s).
+Verified 20 Dec 2026 against npm (MCP server 2.6.0, TypeScript 7.1.2, Vitest 5.1.2, pnpm 11.15.1). TypeScript runs as `tsc -p` with `noEmit`. Still to re-check when P1-8 lands: Cursor CLI's MCP tool timeout (assumed ~60 s; `await_feedback` returns within 45 s).
 
 ## Phase 0 — Click prototype of the review UI (needs the human, 1–2 days)
 

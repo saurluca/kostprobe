@@ -1,0 +1,26 @@
+name: Bug report
+description: Something does not work as the docs say.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. kostprobe init\n2. …"
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `npx kostprobe doctor`
+      render: text
+  - type: input
+    id: agent
+    attributes:
+      label: Agent and version (Claude Code, Codex, Cursor, …)
