@@ -7,7 +7,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { expect, test } from "@playwright/test";
 
-// Phase 2 E2E, taste steps 1–3 (plan.md "Phase 2 E2E"), against the built CLI. Needs `bun run build`.
+// Phase 2 E2E (plan.md "Phase 2 E2E"), against the built CLI. Needs `bun run build`.
 const CLI = join(import.meta.dirname, "../packages/kostprobe/dist/cli.js");
 const FIXTURE = join(import.meta.dirname, "../fixtures/tw4-latest");
 const run = promisify(execFile);
@@ -45,17 +45,20 @@ test.afterAll(async () => {
   if (lock.pid) process.kill(lock.pid, "SIGTERM");
 });
 
+const V1 = '<main class="p-6"><h1>Home</h1></main>';
+const CALM = '<main class="p-6"><h1 class="text-3xl">Home</h1></main>';
+
 const call = async (name: string, args: Record<string, unknown>) => {
   const r = await client.callTool({ name, arguments: args });
   expect(r.isError, JSON.stringify(r.content)).toBeFalsy();
   return r.structuredContent as Record<string, unknown>;
 };
 
-test("a 'too busy' note becomes a rule the owner accepts and get_taste returns", async ({
+test("a 'too busy' note becomes an accepted rule; merge, round 2 on v2, rollback", async ({
   page,
 }) => {
   await call("twin_write", {
-    files: [{ path: "screens/home.html", html: '<main class="p-6"><h1>Home</h1></main>' }],
+    files: [{ path: "screens/home.html", html: V1 }],
   });
   const { roundId, url } = (await call("start_round", {
     title: "Home hero",
@@ -78,7 +81,7 @@ test("a 'too busy' note becomes a rule the owner accepts and get_taste returns",
         label: "Calm",
         bet: "One message reads faster",
         entry: "home",
-        files: [{ path: "screens/home.html", html: '<main class="p-6"><h1>Home</h1></main>' }],
+        files: [{ path: "screens/home.html", html: CALM }],
       },
     ],
     recommended: "a",
@@ -144,4 +147,44 @@ test("a 'too busy' note becomes a rule the owner accepts and get_taste returns",
   await expect(page.getByText("Show one main message per screen")).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("taste.png"), fullPage: true });
   expect(problems).toEqual([]);
+
+  // 4. merge_round makes v2 from the winner.
+  expect(await call("merge_round", { roundId })).toEqual({ version: 2 });
+  const home = async (version?: number) =>
+    (await call("twin_read", { paths: ["screens/home.html"], ...(version && { version }) })) as {
+      version: number;
+      files: { html: string }[];
+    };
+  expect(await home()).toMatchObject({ version: 2, files: [{ html: CALM }] });
+
+  // 5. Round 2 is based on v2; after a rollback, the twin reads as v1 again.
+  const r2 = (await call("start_round", {
+    title: "Home title size",
+    brief: "Smaller title?",
+    items: [
+      {
+        id: "a",
+        label: "Small",
+        bet: "Quieter",
+        entry: "home",
+        files: [{ path: "screens/home.html", html: V1 }],
+      },
+    ],
+    recommended: "a",
+  })) as { roundId: string };
+  const got = (await call("get_round", { roundId: r2.roundId })) as {
+    round: { baseVersion: number };
+  };
+  expect(got.round.baseVersion).toBe(2);
+  await call("cancel_round", { roundId: r2.roundId });
+  const v1 = await home(1);
+  expect(v1.files).toMatchObject([{ html: V1 }]);
+  expect(
+    await call("twin_write", {
+      files: (await call("twin_read", { version: 1 })).files,
+      replace: true,
+      note: "rollback to v1",
+    }),
+  ).toMatchObject({ version: 3 });
+  expect(await home()).toMatchObject({ version: 3, files: [{ html: V1 }] });
 });
