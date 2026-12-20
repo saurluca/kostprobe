@@ -54,6 +54,7 @@ test.beforeAll(async () => {
       if (path.startsWith("/api/") || path === "/events") {
         if (req.headers.authorization !== `Bearer ${TOKEN}`) return json(401, { ok: false });
         if (path === "/events") return res.writeHead(200).write(": connected\n\n");
+        if (path === "/api/rules") return json(200, { projects: [] });
         if (path === "/api/rounds")
           return json(200, {
             rounds: [{ ...round, items: undefined, projectId: "p1", project: "demo-app" }],
