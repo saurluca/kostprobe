@@ -39,7 +39,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await client?.close();
+  await client.close();
   const lock = JSON.parse(await readFile(join(home, "daemon.json"), "utf8").catch(() => "{}"));
   if (lock.pid) process.kill(lock.pid, "SIGTERM");
 });

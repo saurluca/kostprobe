@@ -8,6 +8,7 @@
       "!**/coverage",
       "!**/contracts",
       "!**/schemas",
+      "!docs/prototype",
       "!**/__golden__",
       "!**/*.md"
     ]
