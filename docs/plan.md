@@ -39,7 +39,7 @@ The loop in its simplest form, end to end.
   - `z.toJSONSchema()` output written to `schemas/`.
   - Migration framework with a v1 sample per format.
   - **Done when:** unit tests parse every sample, reject invalid ones with `E_SCHEMA` and a field hint, and `schemas/*.json` are generated and committed.
-- [ ] **P1-3 Safe file layer.**
+- [x] **P1-3 Safe file layer.**
   - Path containment (realpath), atomic writes, JSONL append, `KOSTPROBE_HOME`.
   - **Done when:** tests cover traversal, symlink escape, NUL bytes, absolute paths and concurrent appends.
 - [ ] **P1-4 Daemon and shim lifecycle.**
