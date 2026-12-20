@@ -23,6 +23,10 @@
   },
   "overrides": [
     {
+      "includes": ["fixtures/tw3/**/*.css", "fixtures/nativewind4/**/*.css"],
+      "linter": { "rules": { "suspicious": { "noUnknownAtRules": "off" } } }
+    },
+    {
       "includes": ["packages/kostprobe/src/shim/**"],
       "linter": {
         "rules": {

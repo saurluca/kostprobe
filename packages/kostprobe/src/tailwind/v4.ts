@@ -73,6 +73,30 @@ async function importPkg<T>(dir: string): Promise<T> {
   return (await import(pathToFileURL((await readPkg(dir)).entry).href)) as T;
 }
 
+/** sha256 over the paths and contents of `files` (a missing file hashes as empty). */
+export async function hashFiles(files: readonly string[]): Promise<string> {
+  const h = createHash("sha256");
+  for (const f of files)
+    h.update(f)
+      .update("\0")
+      .update(await readFile(f).catch(() => ""))
+      .update("\0");
+  return h.digest("hex");
+}
+
+/** The project's CSS entry, or E_NOT_FOUND. */
+export async function readEntry(projectRoot: string, cssEntry: string): Promise<string> {
+  try {
+    return await readFile(resolve(projectRoot, cssEntry), "utf8");
+  } catch {
+    throw new KpError(
+      "E_NOT_FOUND",
+      `CSS entry not found: ${cssEntry}`,
+      "Set `css.css` in kostprobe/config.json to the project's Tailwind CSS file.",
+    );
+  }
+}
+
 function twError(message: string): KpError {
   return new KpError(
     "E_TAILWIND",
@@ -110,33 +134,14 @@ export async function loadTailwind(projectRoot: string, cssEntry: string): Promi
   const entry = resolve(projectRoot, cssEntry);
   let cached: { hash: string; deps: string[]; compiler: TwCompiler } | undefined;
 
-  // The theme hash covers the CSS entry and every file it pulled in (imports, plugins).
-  async function themeHash(files: readonly string[]): Promise<string> {
-    const h = createHash("sha256");
-    for (const f of files)
-      h.update(f)
-        .update("\0")
-        .update(await readFile(f).catch(() => ""))
-        .update("\0");
-    return h.digest("hex");
-  }
-
   async function compiler(): Promise<TwCompiler> {
-    if (cached && cached.hash === (await themeHash([entry, ...cached.deps])))
+    // The theme hash covers the CSS entry and every file it pulled in (imports, plugins).
+    if (cached && cached.hash === (await hashFiles([entry, ...cached.deps])))
       return cached.compiler;
-    let css: string;
-    try {
-      css = await readFile(entry, "utf8");
-    } catch {
-      throw new KpError(
-        "E_NOT_FOUND",
-        `CSS entry not found: ${cssEntry}`,
-        "Set `css.css` in kostprobe/config.json to the project's Tailwind CSS file.",
-      );
-    }
+    const css = await readEntry(projectRoot, cssEntry);
     const deps: string[] = [];
     const c = await tw.compile(css, { base: dirname(entry), onDependency: (p) => deps.push(p) });
-    cached = { hash: await themeHash([entry, ...deps]), deps, compiler: c };
+    cached = { hash: await hashFiles([entry, ...deps]), deps, compiler: c };
     return c;
   }
 

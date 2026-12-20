@@ -17,6 +17,7 @@ packages/kostprobe/        published: CLI, MCP shim, daemon. dist/ui is copied i
 packages/ui/               private: Vite + Preact review UI
 packages/worker/           private: Cloudflare Worker for share links (wrangler)
 fixtures/                  private test projects with exact pins: tw3, tw4.0, tw4-latest, nativewind4, plain-web
+bunfig.toml                `peer = false`: unmet peers (nativewind's React Native) are not auto-installed
 contracts/tools.json       committed snapshot of tools/list (names plus input and output JSON Schemas)
 packages/kostprobe/schemas/*.schema.json  generated from Zod (golden test, `bun run contracts:update`), published, referenced via $schema
 skills/kostprobe/SKILL.md  agent skill (copied to dist/skills/ at build time for the npm package; also in the Claude Code plugin)
