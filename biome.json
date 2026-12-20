@@ -9,6 +9,7 @@
       "!**/contracts",
       "!**/schemas",
       "!docs/prototype",
+      "!.release-please-manifest.json",
       "!**/__golden__",
       "!**/*.md"
     ]
