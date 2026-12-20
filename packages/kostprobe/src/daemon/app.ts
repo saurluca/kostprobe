@@ -5,6 +5,7 @@ import { checkTwinPath } from "./files.ts";
 import { findProject } from "./project.ts";
 import { createRounds } from "./rounds.ts";
 import { type Daemon, type DaemonOptions, startDaemon, type ToolHandler } from "./server.ts";
+import { createTaste } from "./taste.ts";
 import { twinRead, twinWrite } from "./twin.ts";
 
 type ToolName = keyof typeof tools;
@@ -34,6 +35,7 @@ export async function startApp(
   let daemon: Daemon | undefined;
   // Requests only arrive once startDaemon has returned, so `daemon` is set by then.
   const rounds = createRounds(() => daemon as Daemon);
+  const taste = createTaste(() => daemon as Daemon);
   function tool<T extends ToolName>(name: T, impl: Impl<T>): ToolHandler {
     return async (args, projectRoot) => {
       assertPaths(args);
@@ -56,8 +58,10 @@ export async function startApp(
       cancel_round: tool("cancel_round", rounds.tools.cancel_round),
       get_round: tool("get_round", rounds.tools.get_round),
       list_rounds: tool("list_rounds", rounds.tools.list_rounds),
+      get_taste: tool("get_taste", taste.tools.get_taste),
+      propose_rules: tool("propose_rules", taste.tools.propose_rules),
     },
-    api: rounds.api,
+    api: async (req) => (await rounds.api(req)) ?? taste.api(req),
     openRounds: rounds.openRounds,
   });
   return daemon;
