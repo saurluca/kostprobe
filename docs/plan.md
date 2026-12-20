@@ -65,6 +65,7 @@ The loop in its simplest form, end to end.
   - Inbox, round view (`/r/<projectId>/<roundId>`) with current plus items in phone frames, pick, reason chips plus a note, direction, submit, cancel, keyboard keys.
   - Token taken from the URL fragment; `/events` read with `fetch()` streaming.
   - **Done when:** the Playwright E2E below passes.
+  - Status: UI, `daemon/ui.ts` and a stub-API Playwright test (`e2e/ui.spec.ts`) are in. Not ticked until the Phase 1 E2E runs against the real `/api/rounds…` routes from P1-7/8.
 - [ ] **P1-10 `init` and skill.**
   - `kostprobe init` detects Tailwind and fonts and writes `config.json`, the skill (`.agents/skills/`, and `.claude/skills/` unless the Claude Code plugin is installed), the AGENTS.md section (after showing a diff and asking), and MCP config snippets for Claude Code, Codex and Cursor.
   - `kostprobe open` and `doctor` (basic).

@@ -22,7 +22,7 @@
   ],
   "scripts": {
     "build": "tsdown",
-    "pack:check": "publint"
+    "pack:check": "publint && node -e \"require('node:fs').accessSync('dist/ui/index.html')\""
   },
   "devDependencies": {
     "publint": "0.3.25",

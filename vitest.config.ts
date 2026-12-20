@@ -20,6 +20,15 @@ export default defineConfig({
         },
       },
       {
+        extends: "./packages/ui/vite.config.ts",
+        test: {
+          name: "ui",
+          root: "packages/ui",
+          include: ["test/**/*.test.{ts,tsx}"],
+          environment: "jsdom",
+        },
+      },
+      {
         test: {
           name: "integration",
           include: ["packages/kostprobe/test/integration/**/*.test.ts"],

@@ -1,0 +1,16 @@
+{
+  "name": "@kostprobe/ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "jsdom": "31.3.0",
+    "preact": "11.3.0",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.4"
+  }
+}

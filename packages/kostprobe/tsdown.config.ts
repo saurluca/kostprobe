@@ -8,4 +8,6 @@ export default defineConfig({
   dts: false,
   clean: true,
   outExtensions: () => ({ js: ".js" }),
+  // The review UI is built by packages/ui first (root `bun run build`); serveUi reads dist/ui.
+  copy: [{ from: "../ui/dist", to: "dist", rename: "ui" }],
 });
