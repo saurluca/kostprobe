@@ -1,6 +1,6 @@
 import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -74,5 +74,26 @@ describe("kostprobe daemon", () => {
     child.kill("SIGTERM");
     expect(await exited).toBe(0);
     expect(await readLockfile(home)).toBeUndefined();
+  });
+});
+
+describe("kostprobe init", () => {
+  it("writes the skill shipped in dist/", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "kp-cli-init-"));
+    const fixture = join(import.meta.dirname, "../../../../fixtures/tw4-latest");
+    await symlink(join(fixture, "node_modules"), join(dir, "node_modules"), "junction");
+    await mkdir(join(dir, "src"));
+    await writeFile(join(dir, "src/app.css"), '@import "tailwindcss";\n');
+    const { stdout } = await run(process.execPath, [CLI, "init", "--yes"], {
+      cwd: dir,
+      env: { ...process.env, KOSTPROBE_HOME: home, CLAUDE_CONFIG_DIR: dir },
+    });
+    expect(stdout).toContain("✓ wrote kostprobe/config.json");
+    const shipped = await readFile(
+      join(import.meta.dirname, "../../dist/skills/kostprobe/SKILL.md"),
+      "utf8",
+    );
+    expect(await readFile(join(dir, ".agents/skills/kostprobe/SKILL.md"), "utf8")).toBe(shipped);
+    expect(shipped).toMatch(/^---\nname: kostprobe\n/);
   });
 });

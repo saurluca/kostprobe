@@ -278,8 +278,14 @@ Tool behaviour:
 |---|---|
 | `kostprobe mcp` | Run the stdio shim (this is what MCP configs call) |
 | `kostprobe daemon` | Run the daemon in the foreground (debugging) |
-| `kostprobe init [--lean]` | Create `kostprobe/`, detect Tailwind and fonts, write the skill (to `.agents/skills/`, and to `.claude/skills/` unless the Claude Code plugin is installed), the AGENTS.md section and (with `--lean`) `.gitignore` lines, after showing a diff and asking; print MCP config snippets |
+| `kostprobe init [--lean] [--yes]` | Create `kostprobe/`, detect Tailwind and fonts, write the skill (to `.agents/skills/`, and to `.claude/skills/` unless the Claude Code plugin is installed), the AGENTS.md section and (with `--lean`) `.gitignore` lines, after showing a diff and asking; print MCP config snippets. See the notes below |
 | `kostprobe open [roundId]` | Open the UI |
 | `kostprobe connect cloudflare\|vercel` | Store the token in the keychain and provision the Worker and D1 |
 | `kostprobe doctor` | Check Node, Tailwind detection, daemon, lockfile, Chrome, keychain and share adapter; install the headless shell if Chrome is missing |
 | `kostprobe migrate` | Upgrade on-disk files to the current `schemaVersion` |
+
+`kostprobe init` details:
+- **Detection:** `tailwindcss` is resolved from the project like Node would; 3.x and 4.x are accepted, anything else is `E_TAILWIND`. The CSS entry is the first `.css` file (depth ≤ 4, skipping dot folders, `node_modules` and build output) that contains `@import "tailwindcss"` or `@tailwind`; none is `E_TAILWIND`. For v3, `css.config` is the `tailwind.config.*` in the project root. `fonts` come from `@font-face` rules with a local `url()` in the entry. `tailwind` is written as `"auto"`.
+- **Idempotent:** an existing `config.json` is kept as is; the skill files are overwritten with the shipped copy; `.gitignore` lines and the AGENTS.md section (between `<!-- kostprobe:begin -->` and `<!-- kostprobe:end -->`) are never duplicated.
+- **Asking:** the AGENTS.md change is shown as a diff and applied after `y` on a TTY, or directly with `--yes`. Without a TTY and without `--yes` it is shown and skipped.
+- **Claude Code plugin detection:** the plugin counts as installed when `enabledPlugins` has a `kostprobe@…` key set to `true` in the project's `.claude/settings.json` or `.claude/settings.local.json`, or in the user's `settings.json` (`$CLAUDE_CONFIG_DIR`, default `~/.claude`).

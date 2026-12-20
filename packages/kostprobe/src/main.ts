@@ -9,6 +9,10 @@ Usage: kostprobe <command>
 
 Commands:
   daemon          run the daemon in the foreground (debugging)
+  init [--lean] [--yes]
+                  set up kostprobe/ in this project (--lean: gitignore history blobs,
+                  --yes: apply the AGENTS.md change without asking)
+  doctor          check Node, Tailwind and the daemon
   open [--print]  start the daemon if needed and open the review UI (--print: only print the URL)
   --version       print the version
 `;
@@ -19,6 +23,10 @@ export interface Io {
   cliPath: string;
   out: (s: string) => void;
   err: (s: string) => void;
+  /** Project directory for `init` and `doctor`; default process.cwd(). */
+  cwd?: string;
+  /** Asks a y/N question. Set only when stdin is a TTY. */
+  ask?: (question: string) => Promise<boolean>;
 }
 
 /** Runs one CLI command and returns its exit code. */
@@ -54,6 +62,22 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       io.out(`${url}\n`);
       if (!rest.includes("--print")) openBrowser(url);
       return 0;
+    }
+    case "init": {
+      const { init } = await import("./init.ts");
+      await init({
+        root: io.cwd ?? process.cwd(),
+        env: io.env,
+        lean: rest.includes("--lean"),
+        yes: rest.includes("--yes"),
+        ask: io.ask,
+        out: io.out,
+      });
+      return 0;
+    }
+    case "doctor": {
+      const { doctor } = await import("./doctor.ts");
+      return doctor(io.cwd ?? process.cwd(), home, io.out);
     }
     default:
       io.err(`Unknown command: ${cmd}\n\n${USAGE}`);

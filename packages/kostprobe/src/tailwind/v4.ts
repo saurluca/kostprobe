@@ -39,7 +39,7 @@ export interface Tailwind {
 }
 
 /** Real path of `name`'s package folder as Node would find it from `fromDir`, or undefined. */
-async function findPackage(fromDir: string, name: string): Promise<string | undefined> {
+export async function findPackage(fromDir: string, name: string): Promise<string | undefined> {
   for (let dir = resolve(fromDir); ; dir = dirname(dir)) {
     const candidate = join(dir, "node_modules", name);
     try {
@@ -51,7 +51,7 @@ async function findPackage(fromDir: string, name: string): Promise<string | unde
   }
 }
 
-async function readPkg(dir: string): Promise<{ version: string; entry: string }> {
+export async function readPkg(dir: string): Promise<{ version: string; entry: string }> {
   const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8")) as {
     version: string;
     main?: string;

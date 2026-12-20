@@ -65,7 +65,7 @@ The loop in its simplest form, end to end.
   - Inbox, round view (`/r/<projectId>/<roundId>`) with current plus items in phone frames, pick, reason chips plus a note, direction, submit, cancel, keyboard keys.
   - Token taken from the URL fragment; `/events` read with `fetch()` streaming.
   - **Done when:** the Playwright E2E below passes.
-- [ ] **P1-10 `init` and skill.**
+- [x] **P1-10 `init` and skill.** (Inspector smoke test pending the merge with P1-7/8.)
   - `kostprobe init` detects Tailwind and fonts and writes `config.json`, the skill (`.agents/skills/`, and `.claude/skills/` unless the Claude Code plugin is installed), the AGENTS.md section (after showing a diff and asking), and MCP config snippets for Claude Code, Codex and Cursor.
   - `kostprobe open` and `doctor` (basic).
   - **Done when:** an integration test runs `init` on each fixture and checks the written files, and the Inspector smoke test lists all tools.

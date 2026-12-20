@@ -17,8 +17,7 @@
   },
   "files": [
     "dist",
-    "schemas",
-    "skills"
+    "schemas"
   ],
   "scripts": {
     "build": "tsdown",
