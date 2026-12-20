@@ -195,6 +195,7 @@ export const RuleView = Rule.extend({
   stale: z.boolean(),
   conflict: z.boolean(),
 });
+export type RuleView = z.infer<typeof RuleView>;
 
 // spec §4
 export const Lockfile = z.strictObject({

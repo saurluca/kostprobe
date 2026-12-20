@@ -16,6 +16,7 @@ export const RulePatch = z
     text: z.string().min(1).max(140).optional(),
   })
   .refine((p) => p.status !== undefined || p.text !== undefined, "status or text is required");
+export type RulePatch = z.infer<typeof RulePatch>;
 
 export const Health = z.strictObject({
   ok: z.literal(true),

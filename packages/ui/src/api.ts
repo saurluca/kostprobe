@@ -1,8 +1,9 @@
 // The UI ↔ daemon contract (spec §4). Every response shape the UI relies on lives in this file.
-import type { Config, EventBody, Round } from "../../kostprobe/src/schema/files.ts";
+import type { Config, EventBody, Round, RuleView } from "../../kostprobe/src/schema/files.ts";
+import type { RulePatch } from "../../kostprobe/src/schema/http.ts";
 import type { Summary } from "../../kostprobe/src/schema/tools.ts";
 
-export type { EventBody, Round };
+export type { EventBody, Round, RulePatch, RuleView };
 
 /** One row of `GET /api/rounds?status=` (rounds of all projects, newest first). */
 export type InboxRound = Pick<Round, "id" | "title" | "status" | "createdAt" | "sessionLabel"> & {
@@ -81,6 +82,24 @@ export const postEvent = (
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
+  });
+
+/** `GET /api/rules`: every known project's rules, with decay, stale and conflict derived. */
+export type ProjectRules = { projectId: string; project: string; rules: RuleView[] };
+
+export const listRules = (token: string): Promise<{ projects: ProjectRules[] }> =>
+  call(token, "/api/rules");
+
+export const patchRule = (
+  token: string,
+  projectId: string,
+  id: string,
+  patch: RulePatch,
+): Promise<{ rule: RuleView }> =>
+  call(token, `/api/projects/${projectId}/rules/${id}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(patch),
   });
 
 /** Split an SSE buffer into complete events; comments (keepalives) are dropped. */

@@ -2,6 +2,7 @@ import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type InboxRound, listRounds, takeToken, watchEvents } from "./api.ts";
 import { Notice, RoundView } from "./round.tsx";
+import { TastePage } from "./taste.tsx";
 import "./style.css";
 
 function Header() {
@@ -102,7 +103,7 @@ function App() {
   let page: preact.ComponentChildren;
   if (!token) page = <Notice>{NO_TOKEN}</Notice>;
   else if (m?.[1] && m[2]) page = <RoundView token={token} projectId={m[1]} roundId={m[2]} />;
-  else if (path === "/taste") page = <Notice>The taste ledger arrives in a later version.</Notice>;
+  else if (path === "/taste") page = <TastePage token={token} />;
   else page = <Inbox token={token} />;
   return (
     <>

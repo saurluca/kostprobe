@@ -44,7 +44,7 @@ function newRoundId(): string {
   return `r-${day}-${rand}`;
 }
 
-async function loadRound(root: string, id: string): Promise<Round> {
+export async function loadRound(root: string, id: string): Promise<Round> {
   if (!(await stat(roundPath(root, id)).catch(() => undefined)))
     throw new KpError(
       "E_NOT_FOUND",

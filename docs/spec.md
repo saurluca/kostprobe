@@ -141,11 +141,14 @@ type Rule = {
 };
 type RuleView = Rule & { effectiveStrength: number; stale: boolean; conflict: boolean }; // derived on read, never stored
 ```
-- **Strength:** a proposed rule has strength 0. Accepting it sets 0.6. Each new "for" piece of evidence adds 0.1, each "against" subtracts 0.2. Always clamped to 0..1.
-- **`lastConfirmedAt`:** set on accept and on each "for" piece of evidence.
-- **Decay:** computed on read, never stored: `effectiveStrength = strength · 0.5^(days since lastConfirmedAt / 90)`. An accepted rule with effective strength below 0.25 is `stale`.
+- **Strength:** a proposed rule has strength 0. Accepting it (from any other status) sets 0.6. On an accepted rule, each new "for" piece of evidence adds 0.1 and each "against" subtracts 0.2; on other rules evidence is recorded but strength stays. Always clamped to 0..1 and rounded to 3 decimals.
+- **`lastConfirmedAt`:** set on accept and on each "for" piece of evidence on an accepted rule.
+- **Decay:** computed on read, never stored: `effectiveStrength = strength · 0.5^(days since lastConfirmedAt / 90)` (`createdAt` if unset). An accepted rule with effective strength below 0.25 is `stale`.
 - **Conflict:** an accepted rule with effective strength ≥ 0.6 that has an "against" piece of evidence newer than `lastConfirmedAt` is shown to the owner as a conflict. Conflicts are derived, not stored, and never resolved automatically.
 - `taste.md` is rendered from accepted, non-stale rules, sorted by effective strength and grouped by category. Each rule is one line: `- <text> (t3, <scope>, strength 0.8, r-…)`.
+  - It starts with `# Taste` and a do-not-edit line; categories are `## Visual`, `## Copy`, `## Motion`, `## Flow`, `## Other` in that order, empty ones left out. With no such rules it says `No accepted rules yet.`
+  - `<scope>` is `global` or e.g. `screens: settings; tags: forms`. `strength` is the effective strength with one decimal. `r-…` is the round of the newest piece of evidence, left out if there is none.
+  - The daemon rewrites it after every change to `rules.json`, so between changes it shows decay as of the last write; `get_taste` always renders at read time.
 
 ## 3. MCP tools
 
@@ -194,6 +197,8 @@ Tool behaviour:
 - **`merge_round`** needs status `complete` (else `E_ROUND_STATE`). `itemId` must be `current` or one of the round's items (else `E_SCHEMA`). If the winner is `current`, it sets status `merged`, creates no version and returns `{ version: baseVersion }`. Otherwise it compares each of the item's paths in `twin/` now with its `baseHash` (a missing file counts as `null`); if any differ it answers `E_BASE_CHANGED`, lists them in `hint`, and changes nothing (the round stays `complete`). Then it copies the branch files into `twin/`, appends a version with `roundId`, and sets status `merged`.
 - **`twin_write`** rejects `<script>` and `on*=` in any text file (and in base64 SVGs) with `E_SCRIPT` and writes nothing. Then it runs only the static `check` rules (no browser): `off-token`, `broken-link`, `render` (on the written files laid over the twin; links and blocks are rendered for written screens). Their issues come back as `warnings` (any severity) and don't stop the write, so a twin can grow one screen at a time. It then appends a version whose `files` lists every file now under `screens/`, `blocks/` and `assets/`; if nothing changed since the last version it returns that version and appends nothing. With `replace: true` the written files become the whole twin: every other file under `screens/`, `blocks/` and `assets/` is deleted, and links and blocks are checked against the written files only.
 - **`twin_read`** without `paths` returns every twin file. `.html`, `.css`, `.js` and `.svg` come back as `html` (text), everything else as `base64`. A path in `paths` that doesn't exist is `E_NOT_FOUND`. `screens` lists `screens/<id>.html` with the fields of its `kp-screen` meta; `blocks` lists block ids. `version` is the last version number (0 before the first write).
+- **`get_taste`** returns accepted and proposed rules (never rejected or retired) as `RuleView`s, filtered by `category` and, with `screens`, to rules that are global, name one of those screens, share a tag with their `kp-screen` meta, or are scoped to blocks (blocks aren't mapped to screens). `markdown` is `taste.md` rendered from the returned rules.
+- **`propose_rules`** needs an existing round (`E_NOT_FOUND`); `evidenceItemId` must be one of its items or `current` (`E_SCHEMA`). Each entry without `ruleId` creates a `proposed` rule with the next free id and one piece of evidence (`polarity` default `for`); each with `ruleId` appends evidence to that rule (`E_NOT_FOUND` if unknown) and adjusts strength as in §2.6. All entries are applied or none. The UI is told via the `rules` SSE event.
 - **Browser:** `check` (browser rules) and `screenshot` use `playwright-core` with the system Chrome or the headless shell. The headless shell is installed only by `kostprobe doctor`, never lazily in a tool call. If no browser is found: `E_BROWSER`.
 
 `check` rules in v1:
@@ -222,9 +227,10 @@ Tool behaviour:
 | `GET /api/rounds?status=` | `{ rounds: { projectId, project, id, title, status, createdAt, sessionLabel? }[] }`: rounds of all projects the daemon knows, newest first, for the inbox. `project` is the root's directory name. A bad `status` is `E_SCHEMA`. |
 | `GET /api/rounds/<projectId>/<roundId>` | `RoundView` = `{ round, summary, project, prototypes, viewport, locale? }` (`project` as in the inbox; `viewport` and `locale` from `config.json`, for the phone frames and chip labels). `prototypes` maps `current` and each item id to a prototype URL: an item's is its `entry` in context `<roundId>:<itemId>`; `current`'s is the recommended item's `entry` in context `current` (a screen new in that item answers 404 there). |
 | `POST /api/rounds/<projectId>/<roundId>/events` | body = a `FeedbackEvent` without `at` and `reviewer`; the daemon adds both (`reviewer: { kind: "owner" }`) and `schemaVersion`. Returns the updated `RoundView`. Rules in §2.5. |
-| `PATCH /api/projects/<projectId>/rules/<id>` | `{ status?, text? }`; accept, edit, reject or retire a rule |
+| `GET /api/rules` | `{ projects: { projectId, project, rules: RuleView[] }[] }`: every rule (all statuses) of every project the daemon knows, for the taste page and the round view. |
+| `PATCH /api/projects/<projectId>/rules/<id>` | `{ status?: "accepted" \| "rejected" \| "retired", text? }` (at least one); accept, edit, reject or retire a rule. Returns `{ rule: RuleView }`. Rules in §2.6. |
 | `GET http://127.0.0.1:<protoPort>/p/<projectId>/<context>/<viewKey>/<screen-id>` (and `…/<viewKey>/assets/<path>`) | rendered prototype on the **separate prototype port**, with `Content-Security-Policy: sandbox allow-scripts; connect-src 'none'`; `context` is `v<N>`, `current`, or `r-…:<itemId>` (the item's branch files over `twin/`); `viewKey` is an HMAC of project and context with a per-launch secret, so prototypes can't be listed. The key sits in the path so that rendered links (`kp:screen/x` becomes `x`) and asset paths stay relative and work unchanged in every context and in shares. Alpine is served at `/_kp/alpine.js`. |
-| `GET /events` | SSE for the UI: `event: round` with `data: { projectId, roundId, status }` whenever a round is created or gets an event or a new status. The UI reads it with `fetch()` streaming (so it can send the bearer header), not `EventSource`, and refetches the round. |
+| `GET /events` | SSE for the UI: `event: round` with `data: { projectId, roundId, status }` whenever a round is created or gets an event or a new status, and `event: rules` with `data: { projectId }` whenever `rules.json` changes. The UI reads it with `fetch()` streaming (so it can send the bearer header), not `EventSource`, and refetches the round. |
 
 - `projectId` is the first 12 hex characters of sha256 of the real path of the project root. It is in-memory only and never written to disk.
 - **Lockfile** `~/.kostprobe/daemon.json`: `{ schemaVersion: 1, port, protoPort, pid, token, version, startedAt }`, file mode 0600 (POSIX). `KOSTPROBE_HOME` overrides `~/.kostprobe` (tests).
@@ -259,12 +265,13 @@ Tool behaviour:
   - Columns: **Current** first, then items in a shuffled order seeded deterministically from the round ID, with the recommended one marked "Agent's pick". Every column is a clickable prototype in a phone frame at `config.viewport`.
   - Under each column: reason chips (e.g. `too-busy`, `too-plain`, `off-brand`, `unclear`, `copy`, `love-it`, labels localised by `config.locale`) and an optional note.
   - The bottom bar has Pick (required) and Direction (on track / refine / rethink; default `on_track` when the agent's pick wins, otherwise `refine`), then Submit. A Cancel button closes the round without a decision (`cancel` event).
+  - After submit, the brief is followed by **Rules from this round**: every rule with evidence from this round, live as the agent proposes them, each with Accept / Edit / Reject (Edit on a proposed rule saves the text and accepts it). Until the first one arrives it says it is waiting for the agent.
   - Keys: `1`–`4` focus a column, `Enter` picks the focused one, `R` opens the note, `T` toggles the tweak panel, `S` shares, `Cmd/Ctrl+Enter` submits.
 - **Tweak panel:**
   - Click an element to see its Tailwind classes grouped as spacing, size, colour, type, radius and other.
   - Each group steps through the theme scale with `←`/`→`. Text nodes can be edited in place.
   - Every change is applied live in the preview and recorded as a `tweak` event. On submit, the daemon writes the winner's tweaks into its branch files; tweaks on other items are discarded.
-- **Taste (`/taste`):** proposed rules at the top, with Accept / Edit / Reject. After that come conflicts, then accepted rules by category, and stale rules collapsed at the bottom.
+- **Taste (`/taste`):** one section per known project. Proposed rules at the top, with Accept / Edit / Reject. After that come conflicts, then accepted rules by category, and stale rules collapsed at the bottom; accepted rules have Edit / Retire. Each rule states its status in words (e.g. "Accepted · strength 0.6", "Conflict: …"). Rejected and retired rules are not shown.
 - **Shared page:** the round view without the tweak panel, Submit or Cancel, with a name field (stored in localStorage on the vote page's origin), a vote button per column and a comment field. It shows "Thanks, X will decide" after voting.
 - **Accessibility:** everything works by keyboard with a visible focus ring, status is never shown by colour alone, and the UI meets WCAG AA contrast and respects `prefers-reduced-motion`.
 
