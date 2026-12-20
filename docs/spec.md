@@ -215,7 +215,7 @@ Tool behaviour:
 | `GET /api/rounds/<projectId>/<roundId>` | `{ round, summary }` |
 | `POST /api/rounds/<projectId>/<roundId>/events` | body = a `FeedbackEvent` without `at` and `reviewer`; the daemon adds both (`reviewer: { kind: "owner" }`) |
 | `PATCH /api/projects/<projectId>/rules/<id>` | `{ status?, text? }`; accept, edit, reject or retire a rule |
-| `GET http://127.0.0.1:<protoPort>/p/<projectId>/<context>/<screen-id>?k=<viewKey>` | rendered prototype on the **separate prototype port**, with `Content-Security-Policy: sandbox allow-scripts; connect-src 'none'`; `context` is `v<N>`, `current`, or `r-…:<itemId>`; `viewKey` is a per-round HMAC so prototypes can't be listed |
+| `GET http://127.0.0.1:<protoPort>/p/<projectId>/<context>/<viewKey>/<screen-id>` (and `…/<viewKey>/assets/<path>`) | rendered prototype on the **separate prototype port**, with `Content-Security-Policy: sandbox allow-scripts; connect-src 'none'`; `context` is `v<N>`, `current`, or `r-…:<itemId>`; `viewKey` is an HMAC of project and context with a per-launch secret, so prototypes can't be listed. The key sits in the path so that rendered links (`kp:screen/x` becomes `x`) and asset paths stay relative and work unchanged in every context and in shares. Alpine is served at `/_kp/alpine.js`. |
 | `GET /events` | SSE for the UI (round created or updated). The UI reads it with `fetch()` streaming (so it can send the bearer header), not `EventSource`. |
 
 - `projectId` is the first 12 hex characters of sha256 of the real path of the project root. It is in-memory only and never written to disk.

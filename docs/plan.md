@@ -49,9 +49,9 @@ The loop in its simplest form, end to end.
 - [x] **P1-5 Tailwind v4 adapter.**
   - Detect the project's Tailwind, extract class candidates with the project's `@tailwindcss/oxide` `Scanner`, then compile with `@tailwindcss/node` `build()`; cache one compiler per theme hash, incremental `build`.
   - **Done when:** golden CSS matches for `tw4.0`, `tw4-latest` and `plain-web`, and an unsupported version gives `E_TAILWIND` with a hint.
-- [ ] **P1-6 Renderer.**
-  - Expand `<kp-block>`, rewrite `kp:screen/` links, inject head assets (CSS, fonts, vendored Alpine, overlay).
-  - Prototype port with the CSP sandbox header (`sandbox allow-scripts; connect-src 'none'`) and `viewKey`.
+- [x] **P1-6 Renderer.**
+  - Expand `<kp-block>`, rewrite `kp:screen/` links, inject head assets (CSS, Alpine). Fonts come with P2-5, the overlay script with P3-1.
+  - Prototype port with the CSP sandbox header (`sandbox allow-scripts; connect-src 'none'`) and `viewKey`. Context `current` only; `v<N>` comes with P2-1 and round branches with P1-8.
   - Reject `<script>` and `on*=` (hygiene; the CSP sandbox is the boundary).
   - Block nesting max depth 8 with cycle detection (`E_SCHEMA`).
   - **Done when:** golden HTML tests pass, and `E_SCRIPT` and `broken-link` cases are covered.

@@ -1,7 +1,8 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
-import { chmod, mkdir, rm } from "node:fs/promises";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { chmod, mkdir, realpath, rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { join } from "node:path";
 import { KpError } from "../errors.ts";
 import { SCHEMA_VERSION } from "../schema/common.ts";
 import type { Lockfile } from "../schema/files.ts";
@@ -9,7 +10,9 @@ import { type Health, RpcRequest } from "../schema/http.ts";
 import { parse } from "../schema/parse.ts";
 import type { tools } from "../schema/tools.ts";
 import { lockfilePath, probe, readLockfile } from "../shim/daemon-client.ts";
-import { writeAtomic } from "./files.ts";
+import { loadTailwind, type Tailwind } from "../tailwind/v4.ts";
+import { readJson, writeAtomic } from "./files.ts";
+import { protoHandler, viewKey } from "./proto.ts";
 
 const MAX_BODY_BYTES = 32 * 1024 * 1024; // Rounds carry base64 assets.
 const IDLE_BEFORE_EXIT_MS = 2000;
@@ -34,6 +37,10 @@ export interface Daemon {
   /** Resolves once the daemon has stopped, for whatever reason. */
   closed: Promise<void>;
   close: () => Promise<void>;
+  /** Make a project's prototypes servable; returns its `projectId` (spec §4, in memory only). */
+  registerProject: (root: string) => Promise<string>;
+  /** URL of a rendered screen on the prototype port. */
+  prototypeUrl: (projectId: string, context: string, screenId: string) => string;
 }
 
 const json = (res: ServerResponse, status: number, body: unknown): void => {
@@ -97,6 +104,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   let inFlight = 0;
   let shutdownRequested = false;
   let port = 0;
+  let protoPort = 0;
 
   const authorized = (req: IncomingMessage): boolean => {
     const got = Buffer.from(req.headers.authorization ?? "");
@@ -171,17 +179,31 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       else fail(res, STATUS[err.code] ?? 400, err);
     });
   });
-  // Prototypes get their own origin (engineering.md §6.5); the renderer (P1-6) serves them here.
-  const proto = createServer((_req, res) => {
-    res.writeHead(404, {
-      "content-security-policy": "sandbox allow-scripts; connect-src 'none'",
-      "x-content-type-options": "nosniff",
+  // Prototypes get their own origin (engineering.md §6.5).
+  const projects = new Map<string, string>();
+  const tailwinds = new Map<string, Promise<Tailwind>>();
+  async function css(root: string, html: readonly string[]): Promise<string> {
+    const config = await readJson(join(root, "kostprobe", "config.json"), "config");
+    const key = `${root}\0${config.css.css}`;
+    let tw = tailwinds.get(key);
+    if (!tw) {
+      tw = loadTailwind(root, config.css.css);
+      tailwinds.set(key, tw);
+      tw.catch(() => tailwinds.delete(key)); // Retry after the user installs Tailwind.
+    }
+    return (await tw).compile(html);
+  }
+  const handleProto = protoHandler({ secret: token, projectRoot: (id) => projects.get(id), css });
+  const proto = createServer((req, res) => {
+    handleProto(req, res, protoPort).catch((e: unknown) => {
+      console.error(e);
+      if (res.headersSent) res.destroy();
+      else res.writeHead(500, { "x-content-type-options": "nosniff" }).end();
     });
-    res.end();
   });
 
   port = await listen(server);
-  const protoPort = await listen(proto);
+  protoPort = await listen(proto);
   const lock: Lockfile = {
     schemaVersion: SCHEMA_VERSION,
     port,
@@ -224,6 +246,16 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     lock,
     closed,
     close,
+    async registerProject(root) {
+      const real = await realpath(root);
+      const id = createHash("sha256").update(real).digest("hex").slice(0, 12);
+      projects.set(id, real);
+      return id;
+    },
+    prototypeUrl(projectId, context, screenId) {
+      const key = viewKey(token, projectId, context);
+      return `http://127.0.0.1:${protoPort}/p/${projectId}/${context}/${key}/${screenId}`;
+    },
     broadcast(event, data) {
       const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
       for (const r of sse) r.write(msg);

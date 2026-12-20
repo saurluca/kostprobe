@@ -70,7 +70,7 @@ docs/                      prd, architecture, spec, plan, engineering; docs/adr/
 - `tailwind-merge`
 - `playwright-core`
 - `@napi-rs/keyring`
-- `alpinejs` (vendored into dist)
+- `alpinejs` (its `dist/cdn.min.js` is served to prototypes as-is)
 
 Any addition needs a sentence in the PR explaining why the standard library or an existing dependency isn't enough. Tailwind is **never** bundled; it's resolved from the user's project.
 
