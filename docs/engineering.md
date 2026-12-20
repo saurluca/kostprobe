@@ -11,7 +11,7 @@ packages/kostprobe/        published: CLI, MCP shim, daemon. dist/ui is copied i
   src/cli.ts               entry; subcommands mcp | daemon | init | open | connect | doctor | migrate
   src/shim/                stdio MCP server, forwards to the daemon. Must stay tiny (see boundaries)
   src/daemon/              HTTP server, rounds, twin store, taste ledger, renderer
-  src/tailwind/            adapters: v3 (PostCSS), v4 (@tailwindcss/node), nativewind-v4 preset
+  src/tailwind/            adapters: v3 (PostCSS), v4 (@tailwindcss/oxide Scanner + @tailwindcss/node), nativewind-v4 preset
   src/schema/              Zod schemas for tools and files: the single source of truth
   src/migrations/          on-disk format migrations vN → vN+1
 packages/ui/               private: Vite + Preact review UI
@@ -100,7 +100,7 @@ Pre-commit (lefthook) runs only `biome check --write --staged`. CI enforces the 
 | Golden files | `toMatchFileSnapshot('__golden__/<fixture>/…')` after normalising version banners | compiled CSS per fixture, expanded `<kp-block>` HTML, `data-kp-src` injection, `taste.md` rendering |
 | Formats | one sample file per past `schemaVersion` in `test/formats/vN/`; each must migrate and parse | users' committed files keep working |
 | Fixtures matrix | `describe.each(['tw3','tw4.0','tw4-latest','nativewind4','plain-web'])` | Tailwind detection and theming across setups |
-| Integration | real `dist/cli.js` processes with a temp `KOSTPROBE_HOME` and port 0 | daemon lifecycle: two shims racing leave one daemon; `kill -9` leaves a stale lock and the next start takes over; version-mismatch restart; 401 on a bad token; 403 on a bad Host or Origin; path traversal and symlink escape blocked. Runs on Windows too. |
+| Integration | real `dist/cli.js` processes with a temp `KOSTPROBE_HOME` and port 0 | daemon lifecycle: two shims racing leave one daemon; `kill -9` leaves a stale lock and the next start takes over; version-mismatch restart; 401 on a bad token; 403 on a bad Host or Origin; path traversal and symlink escape blocked. Runs on Windows too (file-mode checks skipped there). |
 | Smoke | `npx --yes @modelcontextprotocol/inspector@<pinned> --cli node dist/cli.js mcp --method tools/list` | the built package starts and lists tools |
 | E2E | Playwright `webServer` starts the daemon on a fixture. A scripted MCP client opens a round, the browser picks, submits and tweaks, and the client receives the result | the whole loop of each phase (see plan.md) |
 | Visual | `toHaveScreenshot` on Linux only | review UI regressions |
@@ -138,19 +138,19 @@ Golden or contract updates (`-u`, `contracts:update`) need a line in the PR expl
 Every item has a test in the integration suite.
 
 1. **Binding:** bind `127.0.0.1` only, never `0.0.0.0`.
-2. **Host:** the header must be `127.0.0.1:<port>` or `localhost:<port>`, otherwise 403. This protects against DNS rebinding; local MCP servers had public advisories for missing exactly this in Nov 2026.
+2. **Host:** the header must be `127.0.0.1:<port>`, otherwise 403. All URLs use `127.0.0.1`, never `localhost` (it may resolve to `::1`). This protects against DNS rebinding; local MCP servers had public advisories for missing exactly this in Nov 2026.
 3. **Origin:** if present, it must equal the daemon's own origin, otherwise 403.
-4. **Token:** a per-launch bearer token is required on every API route. The UI gets it in the URL fragment and keeps it in sessionStorage. No cookies (so no CSRF) and no CORS headers.
-5. **Prototype port:** prototypes are served on a separate port with `Content-Security-Policy: sandbox allow-scripts` and `X-Content-Type-Options: nosniff`, and framed with `sandbox="allow-scripts"`. Never use `allow-same-origin`.
+4. **Token:** a per-launch bearer token is required on `/api/*`, `/rpc` and `/events`; the static UI routes (`/`, `/r/*`, `/taste`, `/assets/*`) need none. The UI reads `/events` with `fetch()` streaming, not `EventSource`, so it can send the header. The UI gets the token in the URL fragment and keeps it in sessionStorage. No cookies (so no CSRF) and no CORS headers.
+5. **Prototype port:** prototypes are served on a separate port with `Content-Security-Policy: sandbox allow-scripts; connect-src 'none'` and `X-Content-Type-Options: nosniff`, and framed with `sandbox="allow-scripts"`. Never use `allow-same-origin`. This sandbox plus the separate origin is the security boundary.
 6. **postMessage:** the UI accepts messages only when `event.source === iframe.contentWindow` and parses each one with Zod.
 7. **Paths:**
    - Decode once and reject NUL bytes.
    - `realpath` the target and the root, and require `path.relative(root, target)` to be neither absolute nor starting with `..`.
    - Allow only the extensions `.html .css .js .woff2 .woff .ttf .otf .png .jpg .jpeg .webp .svg`.
-   - The root is `<project>/kostprobe/` only.
-8. **Agent-written HTML:** `<script>` and inline `on*=` handlers are rejected (`E_SCRIPT`). Alpine directives are the only behaviour allowed.
-9. **Files:** `~/.kostprobe` is 0700 and `daemon.json` 0600. Deploy tokens go in the OS keychain, falling back to a 0600 file with a warning on headless Linux.
-10. **Shares:** static files only. 128-bit random tokens; expired shares return 410. Votes are rate-limited and rendered escaped.
+   - The root is `<project>/kostprobe/` only. Twin paths must start with `screens/`, `blocks/` or `assets/` (`E_PATH`).
+8. **Agent-written HTML:** `<script>` and inline `on*=` handlers are rejected (`E_SCRIPT`). Alpine directives are the only behaviour allowed. This is hygiene, not a security boundary: Alpine directives such as `x-init` run JS. The boundary is item 5.
+9. **Files:** `~/.kostprobe` is 0700 and `daemon.json` 0600, enforced and tested on POSIX only (skipped on Windows). Deploy tokens go in the OS keychain, falling back to a 0600 file with a warning on headless Linux.
+10. **Shares:** static files only. 128-bit random tokens; share metadata and expiry live in D1 (no static manifest, which would leak tokens); expired shares return 410. Prototypes are served with the same CSP sandbox on a separate origin from the vote API, so prototype JS can't forge votes. Votes are rate-limited and rendered escaped.
 11. **Trust model:** documented in the README. Compiling Tailwind executes the project's own config, as its own build does.
 
 ## 7. Code style

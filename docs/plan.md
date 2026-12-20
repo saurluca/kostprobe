@@ -15,6 +15,14 @@ Each ticket is one PR, under ~400 changed lines. It starts with a failing test a
 | Real-app adapter in v1? | No. v1 verifies against the real app with `screenshot({url})`; an adapter is "Later". |
 | In-chat (MCP Apps) or browser tab? | Browser tab in v1. |
 
+## Verify before P1-1
+
+These version claims were researched in Dec 2026. Re-check each one before starting and fix the docs if one is wrong:
+- MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and spec 2026-07-28 are released and current.
+- TypeScript 7 supports `tsc -b` with `noEmit` as used in `pnpm check`.
+- Vitest 5 is released, with `test.projects`.
+- Cursor CLI's MCP tool timeout (assumed ~60 s; `await_feedback` returns within 45 s).
+
 ## Phase 0 — Click prototype of the review UI (needs the human, 1–2 days)
 
 - [ ] **P0-1** Write static prototypes in the twin format (spec §2.2) for: inbox, round view (current plus 2 items), tweak panel, taste page, shared vote page (phone). Put them in `docs/prototype/`.
@@ -43,25 +51,26 @@ The loop in its simplest form, end to end.
   - `/rpc`, `/health`, `/events`.
   - **Done when:** the integration tests in engineering.md §4 pass (two shims racing leave one daemon; after `kill -9` the next start takes over; 401 and 403 cases), on Linux, macOS and Windows.
 - [ ] **P1-5 Tailwind v4 adapter.**
-  - Detect the project's Tailwind, compile with `@tailwindcss/node`, cache one compiler per theme hash, incremental `build`.
+  - Detect the project's Tailwind, extract class candidates with the project's `@tailwindcss/oxide` `Scanner`, then compile with `@tailwindcss/node` `build()`; cache one compiler per theme hash, incremental `build`.
   - **Done when:** golden CSS matches for `tw4.0`, `tw4-latest` and `plain-web`, and an unsupported version gives `E_TAILWIND` with a hint.
 - [ ] **P1-6 Renderer.**
   - Expand `<kp-block>`, rewrite `kp:screen/` links, inject head assets (CSS, fonts, vendored Alpine, overlay).
-  - Prototype port with the CSP sandbox header and `viewKey`.
-  - Reject `<script>` and `on*=`.
+  - Prototype port with the CSP sandbox header (`sandbox allow-scripts; connect-src 'none'`) and `viewKey`.
+  - Reject `<script>` and `on*=` (hygiene; the CSP sandbox is the boundary).
+  - Block nesting max depth 8 with cycle detection (`E_SCHEMA`).
   - **Done when:** golden HTML tests pass, and `E_SCRIPT` and `broken-link` cases are covered.
-- [ ] **P1-7 Twin tools.** `twin_read`, `twin_write` (validate, render check, write files, create a version).
-  - **Done when:** MCP in-memory tests cover writing two screens, reading them back, `E_PATH`, and a version line being written.
+- [ ] **P1-7 Twin tools.** `twin_read`, `twin_write` (validate, static check rules, write `html` or `base64` files, create a version), project-root resolution, one write lock per project.
+  - **Done when:** MCP in-memory tests cover writing two screens, reading them back, `E_PATH` (including `versions.jsonl` and `.objects/`), a missing `kostprobe/config.json` (`E_NOT_FOUND`), and a version line being written.
 - [ ] **P1-8 Round tools.**
-  - `start_round`, `await_feedback` (≤45 s, partial results, progress notifications), `get_round`, `list_rounds`.
-  - `feedback.jsonl` events from spec §2.5.
-  - **Done when:** in-memory tests cover the pending → complete flow, a 45 s cap returning `pending`, a cancelled round, and output that matches `outputSchema`. `contracts/tools.json` is committed.
+  - `start_round` (runs `check`, rejects with `E_CHECK`), `await_feedback` (≤45 s, partial results, progress notifications), `cancel_round`, `get_round`, `list_rounds`.
+  - `feedback.jsonl` events from spec §2.5; HTTP routes `/api/rounds…` from spec §4.
+  - **Done when:** in-memory tests cover the pending → complete flow, a 45 s cap returning `pending`, a round cancelled via `cancel_round` and via a `cancel` event (status `cancelled`), `E_CHECK` on an option with an error, and output that matches `outputSchema`. `contracts/tools.json` is committed.
 - [ ] **P1-9 Review UI v0.**
-  - Inbox, round view with current plus items in phone frames, pick, reason chips plus a note, direction, submit, keyboard keys.
-  - Token taken from the URL fragment.
+  - Inbox, round view (`/r/<projectId>/<roundId>`) with current plus items in phone frames, pick, reason chips plus a note, direction, submit, cancel, keyboard keys.
+  - Token taken from the URL fragment; `/events` read with `fetch()` streaming.
   - **Done when:** the Playwright E2E below passes.
 - [ ] **P1-10 `init` and skill.**
-  - `kostprobe init` detects Tailwind and fonts and writes `config.json`, the skill (`.agents/skills/` and `.claude/skills/`), the AGENTS.md pointer, and MCP config snippets for Claude Code, Codex and Cursor.
+  - `kostprobe init` detects Tailwind and fonts and writes `config.json`, the skill (`.agents/skills/`, and `.claude/skills/` unless the Claude Code plugin is installed), the AGENTS.md section (after showing a diff and asking), and MCP config snippets for Claude Code, Codex and Cursor.
   - `kostprobe open` and `doctor` (basic).
   - **Done when:** an integration test runs `init` on each fixture and checks the written files, and the Inspector smoke test lists all tools.
 
@@ -81,11 +90,11 @@ The core value.
   - `versions.jsonl`, `.objects/`, detecting manual edits, rollback (`twin_read({version})`).
   - **Done when:** unit tests cover creating, reading and rolling back versions and the manual-edit version.
 - [ ] **P2-2 `merge_round`.**
-  - Branch copies per item, base-hash check, `E_BASE_CHANGED`, the winner's tweaks applied.
-  - **Done when:** tests cover a clean merge, a conflict listing the paths, and a merge creating a version with `roundId`.
+  - Branch copies per item, base-hash check, `E_BASE_CHANGED`; copies the winner's branch files (tweaks were already applied on submit) into `twin/`.
+  - **Done when:** tests cover a clean merge, a conflict listing the paths, a merge creating a version with `roundId`, and a `current` winner setting status `merged` without a new version.
 - [ ] **P2-3 Taste ledger.**
-  - `rules.json`, strength, decay, stale marking, conflicts, `taste.md` rendering.
-  - `get_taste`, `propose_rules`.
+  - `rules.json`, strength, decay, stale and conflicts derived on read, `taste.md` rendering.
+  - `get_taste`, `propose_rules` (new rules and evidence via `ruleId`), `PATCH /api/projects/<projectId>/rules/<id>`.
   - **Done when:** unit tests use fake time for decay and staleness, a conflict appears for "against" evidence on a strong rule, and `taste.md` matches its golden file.
 - [ ] **P2-4 Taste UI.** Proposed rules after submit (accept, edit or reject), and the `/taste` page.
   - **Done when:** the E2E below passes.
@@ -114,12 +123,12 @@ The core value.
   - **Done when:** golden tests cover the injection and a test proves files on disk stay unchanged.
 - [ ] **P3-2 Tweak panel.**
   - Grouped classes, stepping through the theme scale, inline text edits, live incremental CSS.
-  - Tweaks recorded as events and written as class diffs (tailwind-merge plus magic-string) on submit.
+  - Tweaks recorded as events; on submit the winner's tweaks are written into its branch files as class diffs (tailwind-merge plus magic-string), others discarded.
   - **Done when:** an E2E changes `p-4` to `p-6` and edits a word, and the branch file diff shows exactly those tokens.
 - [ ] **P3-3 `check`.** Every rule in spec §3, axe-core contrast through playwright-core, and the near-duplicate heuristic.
   - **Done when:** each rule has a fixture that triggers it and one that passes.
-- [ ] **P3-4 `screenshot`.** playwright-core with the system Chrome, lazy install of the headless shell, viewport from config.
-  - **Done when:** an integration test screenshots a twin screen and a local URL, and `doctor` reports whether Chrome was found.
+- [ ] **P3-4 `screenshot`.** playwright-core with the system Chrome or the headless shell (installed only by `doctor`), `E_BROWSER` if neither, viewport from config.
+  - **Done when:** an integration test screenshots a twin screen and a `127.0.0.1` URL, a missing browser gives `E_BROWSER`, and `doctor` reports whether Chrome was found.
 - [ ] **P3-5 UI restyle** based on `docs/prototype/NOTES.md` from Phase 0. Visual snapshots on Linux.
   - **Done when:** the visual snapshots are committed and the E2Es still pass.
 
@@ -128,14 +137,14 @@ The core value.
 ## Phase 4 — Share and vote (about 1 week)
 
 - [ ] **P4-1 Worker.**
-  - Static assets under `/s/<token>/`, `POST /vote`, `GET /api/votes` with the owner secret, the expiry manifest (410), rate limits, D1 migrations.
+  - Vote page under `/s/<token>/`, prototypes on a separate origin with the CSP sandbox, `POST /vote`, `GET /api/votes` with the owner secret, share metadata and expiry in D1 (410), rate limits, D1 migrations.
   - **Done when:** `@cloudflare/vitest-plugin` tests cover serving, voting, expiry and the rate limit.
 - [ ] **P4-2 `kostprobe connect cloudflare`.**
   - Token stored in the keychain (with a file fallback), and the Worker and D1 database provisioned once.
   - **Done when:** tests with a mocked Cloudflare API (MSW) cover first-time setup, re-running it (idempotent), and a bad token.
 - [ ] **P4-3 `share_round`.**
-  - Static snapshot with precompiled CSS, upload with hash dedupe, pruning of expired shares.
-  - Guest votes appear in the UI and in `await_feedback` as `guestVotes`.
+  - Static snapshot with precompiled CSS, upload with hash dedupe; each upload re-includes all live shares and drops expired ones.
+  - While a shared round is open the daemon polls `/api/votes` every 30 s and appends `vote` events (deduped by `voteId`); they appear in the UI and in `await_feedback` as `guestVotes`.
   - **Done when:** an E2E against a local Miniflare runs share → vote as a guest → the vote appears in the owner UI.
 - [ ] **P4-4 Vercel adapter** (optional, can move to Later).
 

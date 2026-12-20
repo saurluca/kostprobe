@@ -1,6 +1,6 @@
 # Kostprobe — rough PRD (v0)
 
-**Kostprobe** (German for "a taste, a sample"). Open-source from day 1, TypeScript, MCP server plus local web UI. Built from scratch; PostHog's TasteLab (https://github.com/PostHog/tastelab) has no license, so no fork.
+**Kostprobe** (German for "a taste, a sample"). Open-source from day 1, TypeScript, MCP server plus local web UI. Built from scratch. Prior art: PostHog TasteLab (https://github.com/PostHog/tastelab).
 
 ## 1. Problem
 
@@ -17,7 +17,6 @@ Reduce cognitive load and decision fatigue so one person ships faster, better-lo
 
 - Fewer rounds per feature over time (measured from the round log).
 - A round takes about 1 minute for routine choices.
-- The agent's predicted verdicts match the human's more often over time.
 
 ## 3. Principles
 
@@ -57,14 +56,14 @@ Example: version 12 has 30 screens. A round on the progress screen opens branche
    1. The agent checks the ledger and decides whether a round is needed.
    2. It builds 1–2 branches and marks one as recommended.
    3. A browser tab (or the in-chat view) shows them clickable, next to the current version.
-   4. You pick, give one reason chip or a short note, and optionally tweak tokens directly (spacing, colour, text). Tweaks save into the branch.
+   4. You pick, give one reason chip or a short note, and optionally tweak tokens directly (spacing, colour, text). Tweaks are written into the winning branch on submit.
    5. The agent merges, proposes rules, and you confirm them with one tap.
 3. **Share:** one click creates an expiring, unguessable link (no login) to a static snapshot. Reviewers tap through and vote with an optional comment. You see the votes and make the call.
 4. **To the app:** the agent uses the merged prototype as the spec, writes the real code (any web or RN stack), screenshots the result and compares it to the prototype. Mechanical HTML→RN conversion is a later experiment.
 
 ## 7. Agent interface (MCP, async)
 
-- `start_round` returns immediately (`round_id`, URL).
+- `start_round` returns immediately (`roundId`, URL).
 - `await_feedback` long-polls and returns partial results.
 - `get_taste`, `propose_rules`, `list_rounds`, `twin_read`, `twin_write`, `screenshot`, `check` (contrast, off-token values, near-duplicate variants).
 - A shipped skill tells agents when to ask, to diverge first, to keep to 1–2 options and to read the ledger first.
@@ -81,7 +80,7 @@ No database and no telemetry.
 
 ## 9. Hosting add-on
 
-- Connect Cloudflare Pages or Vercel once, with a token stored in the OS keychain.
+- Connect Cloudflare Workers (static assets) or Vercel once, with a token stored in the OS keychain.
 - After that, sharing uploads a static snapshot in the background.
 - Links expire. The snapshot contains only prototype HTML, never app data.
 

@@ -17,7 +17,7 @@ Run a round when **any** of these is true:
 
 Do **not** run a round when:
 - the change is small and clear (a bug fix, spacing that follows an existing pattern, a copy fix),
-- an accepted taste rule already decides it (follow the rule, and mention its id in your reply),
+- an accepted taste rule already decides it (follow the rule, and mention its id, e.g. `t3`, in your reply),
 - you would be asking about a single button or detail. Batch details into the next real round.
 
 ## 2. Before building options
@@ -33,21 +33,22 @@ Do **not** run a round when:
 - Mark one option as `recommended`: the one you would ship. The human should be able to just agree.
 - Use real copy in the project's language, never lorem ipsum. Use theme tokens only, no arbitrary values.
 - Make it clickable where the feeling depends on it (navigation, toggles, empty and filled states), using `kp:screen/` links and Alpine. Keep it quick and rough: one screen per file, blocks for repeated parts.
-- Run `check` and fix every `error` before you call `start_round`.
+- `start_round` runs `check` and rejects with `E_CHECK` if any issue is an `error`. Fix those issues and call `start_round` again.
 
 ## 4. Run the round without blocking yourself
 
-1. `start_round`. Tell the human in one line what is being decided and give them the URL.
+1. `start_round`. Tell the human in one line what is being decided and give them the URL. If the decision no longer matters, call `cancel_round`.
 2. Call `await_feedback` in a loop. If you have other work that doesn't depend on the decision, do it between calls.
 3. When the result arrives:
    - **`on_track`:** `merge_round`, then implement.
    - **`refine`:** apply the reasons and tweaks and run one more round, smaller.
    - **`rethink`:** go back to step 3 and diverge again, avoiding whatever was rejected.
-4. Apply the `tweaks` exactly. They are the human's precise values.
+4. The `tweaks` are the human's precise values. They are already in the winner's branch files, so `merge_round` carries them into the twin; carry them exactly into the real code too.
+5. If `await_feedback` returns `cancelled`, stop and ask the human what they want instead.
 
 ## 5. Learn
 
-- After each completed round, call `propose_rules` with 1–3 rules drawn from the reasons, notes and tweaks.
+- After each completed round, call `propose_rules` with 1–3 rules drawn from the reasons, notes and tweaks. If the evidence supports or contradicts an existing rule, pass its `ruleId` and `polarity` instead of proposing a new one.
 - Each rule is short and imperative, scoped as narrowly as the evidence allows, and quotes the human where it can.
 - Never propose a rule the human didn't give you evidence for.
 

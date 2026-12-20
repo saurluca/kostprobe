@@ -1,12 +1,19 @@
 # Kostprobe — specification (v1)
 
-This is the contract between the agent, the daemon, the files and the UI. If code and spec disagree, fix one of them in the same PR. Types are written in TypeScript. The implementation defines them once as Zod schemas in `src/schema/` and generates JSON Schema from them (see [architecture.md](architecture.md) D2 and AGENTS.md).
+This is the contract between the agent, the daemon, the files and the UI. If code and spec disagree, fix one of them in the same PR. Types are written in TypeScript. The implementation defines them once as Zod schemas in `src/schema/` and generates JSON Schema from them (see [engineering.md](engineering.md) §2 and AGENTS.md).
 
 Conventions:
-- IDs are lowercase `[a-z0-9-]`. Round IDs are `r-<yyyymmdd>-<6 random base32>`, for example `r-20261220-k3f9qa`.
+- IDs are lowercase `[a-z0-9-]`.
+  - Round IDs are `r-<yyyymmdd>-<xxxxxx>`, where `xxxxxx` is 6 random lowercase base32 characters (`a-z2-7`), for example `r-20261220-k3f7qa`.
+  - Item IDs match `^[abc]$`. `current` is never an item ID; it names the current version.
+  - Rule IDs are `t1`, `t2` … (never `r…`, which is for rounds).
 - Timestamps are ISO 8601 UTC strings.
-- Every on-disk JSON file and every JSONL line carries `schemaVersion: 1`.
-- Paths in tool calls and files are POSIX, relative to `<project>/kostprobe/twin/` unless the field name says otherwise. Absolute paths and `..` are rejected (`E_PATH`).
+- Every on-disk JSON file and every JSONL line carries `schemaVersion: 1`. Every file schema also allows an optional `$schema?: string`, so editors can use the published JSON Schema.
+- Paths in tool calls and files are POSIX, relative to `<project>/kostprobe/twin/` unless the field name says otherwise. They must start with `screens/`, `blocks/` or `assets/`. Absolute paths, `..` and anything else (for example `versions.jsonl` or `.objects/`) are rejected (`E_PATH`).
+- URLs always use `127.0.0.1`, never `localhost` (which may resolve to `::1`).
+- File modes (0600 files, 0700 directories) are enforced and tested on POSIX only; they are skipped on Windows.
+- **Project root:** a tool call uses `projectRoot` if given, else the first MCP root of the client, else the shim's cwd. From there the daemon walks up to the nearest directory containing `kostprobe/config.json`. If there is none: `E_NOT_FOUND`.
+- **Write lock:** the daemon holds one write lock per project. All writes to a project's `kostprobe/` folder are serialised.
 
 ## 1. Project layout
 
@@ -18,7 +25,7 @@ Conventions:
     blocks/<block-id>.html
     assets/...
     versions.jsonl
-    .objects/<sha256>.html
+    .objects/<sha256>
   rounds/<round-id>/
     round.json
     branches/<item-id>/<path under twin/>
@@ -36,21 +43,24 @@ Conventions:
 ```ts
 type Config = {
   schemaVersion: 1;
-  css: { entry: string };            // project-relative, e.g. "src/global.css" (v4) or "tailwind.config.js" (v3)
+  $schema?: string;
+  css: { css: string; config?: string }; // project-relative; css = the CSS entry (e.g. "src/global.css"),
+                                         // config = tailwind.config.* (needed for v3)
   tailwind: "auto" | "v3" | "v4";    // auto = detect from the project's installed tailwindcss
   fonts?: { family: string; src: string; weight?: number; style?: "normal" | "italic" }[];
   viewport: { width: number; height: number; deviceScaleFactor?: number }; // default 390x844 @3
-  locale?: string;                   // BCP 47, used for reason-chip language and placeholder copy
+  locale?: string;                   // BCP 47, used for reason-chip labels and placeholder copy
   bootstrap: "grow" | "code" | "screenshots"; // how the first twin screens are created, chosen at init; default "grow"
   share?: { adapter: "cloudflare" | "vercel"; defaultTtlHours: number };   // default 72
 };
 ```
 
 ### 2.2 Twin screen and block HTML
-- A **screen** is a complete HTML document. The daemon injects `<head>` assets: compiled CSS, fonts, Alpine and the overlay script. An agent writes only `<body>` content, optionally with `<title>` and `<meta name="kp-screen" content='{"name":"Settings","route":"/settings"}'>`.
-- A **block** is an HTML fragment. Use it as `<kp-block name="<block-id>" attr="value">…</kp-block>`. Inside the block, `{{attr}}` is replaced with the escaped attribute value, and `<kp-slot></kp-slot>` with the children. That is the whole templating language: no logic and no loops.
+- A **screen** is a complete HTML document. The daemon injects `<head>` assets: compiled CSS, fonts, Alpine and the overlay script. An agent writes only `<body>` content, optionally with `<title>` and `<meta name="kp-screen" content='{"name":"Settings","route":"/settings","tags":["settings"]}'>`. `tags` is the source for `scope.tags` in rules.
+- A **block** is an HTML fragment. Use it as `<kp-block name="<block-id>" attr="value">…</kp-block>`. Inside the block, `{{attr}}` is replaced with the escaped attribute value, and `<kp-slot></kp-slot>` with the children. That is the whole templating language: no logic and no loops. Blocks may nest up to depth 8; deeper nesting or a cycle is rejected (`E_SCHEMA`, `hint` names the block chain).
 - Links between screens are `<a href="kp:screen/<screen-id>">`. The daemon rewrites them per context (current version, branch or share).
-- State uses Alpine only (`x-data`, `x-show`, `x-on`, `x-model`, `$persist`). No other script tags are allowed; `twin_write` rejects them (`E_SCRIPT`).
+- State uses Alpine only (`x-data`, `x-show`, `x-on`, `x-model`). State is in memory only: prototypes run sandboxed without `allow-same-origin`, so there is no `localStorage` and no `$persist`. No other script tags are allowed; `twin_write` rejects them (`E_SCRIPT`). This is hygiene, not a security boundary (Alpine directives such as `x-init` run JS); the boundary is the CSP sandbox and the separate origin (§4).
+- Files under `assets/` are binary or text assets (fonts, images, CSS).
 
 ### 2.3 `versions.jsonl` (one line per version, append-only)
 ```ts
@@ -63,12 +73,13 @@ type VersionLine = {
   note?: string;
 };
 ```
-Each content hash is stored once at `.objects/<sha256>.html`. The current files in `twin/` must equal the files of the last version. If they don't (hand edits), the daemon creates a version with `note: "manual edit"` on the next write.
+Each content hash is stored once at `.objects/<sha256>` (no extension). The current files in `twin/` must equal the files of the last version. If they don't (hand edits), the daemon creates a version with `note: "manual edit"` on the next write.
 
 ### 2.4 `round.json`
 ```ts
 type Round = {
   schemaVersion: 1;
+  $schema?: string;
   id: string;
   createdAt: string;
   status: "open" | "complete" | "cancelled" | "merged";
@@ -82,7 +93,7 @@ type Round = {
   share?: { url: string; expiresAt: string };
 };
 type RoundItem = {
-  id: string;                         // "a", "b", "c"
+  id: string;                         // ^[abc]$
   label: string;                      // ≤ 40 chars
   bet: string;                        // ≤ 160 chars: the hypothesis this option tests
   files: Record<string, { baseHash: string | null }>; // changed or new paths under twin/; null = new file
@@ -98,91 +109,117 @@ The **current version** is always shown as the reference. It is not an item.
 ```ts
 type FeedbackEvent = { schemaVersion: 1; at: string; reviewer: Reviewer } & (
   | { type: "pick"; itemId: string | "current" }
-  | { type: "reason"; itemId: string; chips: string[]; note?: string }   // note ≤ 500 chars
+  | { type: "reason"; itemId: string; chips: string[]; note?: string }   // chips = stable chip ids; note ≤ 500 chars
   | { type: "tweak"; itemId: string; path: string; offset: number; from: string; to: string; kind: "class" | "text" }
   | { type: "answer"; questionId: string; optionIds?: string[]; text?: string }
   | { type: "submit"; direction: "on_track" | "refine" | "rethink" }
-  | { type: "vote"; itemId: string; comment?: string }                   // from share links
+  | { type: "cancel" }
+  | { type: "vote"; voteId: string; itemId: string; comment?: string }   // from share links; voteId dedupes polled votes
 );
 type Reviewer = { kind: "owner" } | { kind: "guest"; name: string; via: "share" };
 ```
-Only the owner can `pick` and `submit`. Guests can only `vote`.
+- Only the owner can `pick`, `submit` and `cancel`. Guests can only `vote`.
+- Reason chips are stored as stable IDs (e.g. `too-busy`); the UI shows localised labels. The chip list is finalised after Phase 0, and this spec is updated then.
 
 ### 2.6 `rules.json`
 ```ts
-type RulesFile = { schemaVersion: 1; rules: Rule[] };
+type RulesFile = { schemaVersion: 1; $schema?: string; rules: Rule[] };
 type Rule = {
-  id: string;                         // "r1", "r2" …
+  id: string;                         // "t1", "t2" …
   text: string;                       // ≤ 140 chars, imperative: "Use at most one accent colour per screen"
   why?: string;
   scope: "global" | { screens?: string[]; blocks?: string[]; tags?: string[] };
   category: "visual" | "copy" | "motion" | "flow" | "other";
-  status: "proposed" | "accepted" | "rejected" | "stale" | "retired";
-  strength: number;                   // 0..1
+  status: "proposed" | "accepted" | "rejected" | "retired";
+  strength: number;                   // 0..1, stored without decay
   evidence: { roundId: string; itemId?: string; quote?: string; at: string; polarity: "for" | "against" }[];
   createdAt: string;
   lastConfirmedAt?: string;
 };
+type RuleView = Rule & { effectiveStrength: number; stale: boolean; conflict: boolean }; // derived on read, never stored
 ```
-- **Strength:** starts at 0.6 when a rule is accepted, +0.1 for each new "for" piece of evidence (max 1), and −0.2 for each "against".
-- **Decay:** strength halves every 90 days since `lastConfirmedAt`. Below 0.25 an accepted rule becomes `stale`.
-- **Contradiction:** an "against" piece of evidence on a rule with strength ≥ 0.6 is shown to the owner as a conflict. It is never resolved automatically.
-- `taste.md` is rendered from accepted rules, sorted by strength and grouped by category. Each rule is one line: `- <text> (<scope>, strength 0.8, r-… )`.
+- **Strength:** a proposed rule has strength 0. Accepting it sets 0.6. Each new "for" piece of evidence adds 0.1, each "against" subtracts 0.2. Always clamped to 0..1.
+- **`lastConfirmedAt`:** set on accept and on each "for" piece of evidence.
+- **Decay:** computed on read, never stored: `effectiveStrength = strength · 0.5^(days since lastConfirmedAt / 90)`. An accepted rule with effective strength below 0.25 is `stale`.
+- **Conflict:** an accepted rule with effective strength ≥ 0.6 that has an "against" piece of evidence newer than `lastConfirmedAt` is shown to the owner as a conflict. Conflicts are derived, not stored, and never resolved automatically.
+- `taste.md` is rendered from accepted, non-stale rules, sorted by effective strength and grouped by category. Each rule is one line: `- <text> (t3, <scope>, strength 0.8, r-…)`.
 
 ## 3. MCP tools
 
-All tools return `structuredContent` that matches the output schema, plus a short `text` summary. Errors return `isError: true` with `{ code, message, hint }` (see §5).
+All tools return `structuredContent` that matches the output schema, plus a short `text` summary. Errors return `isError: true` with `{ code, message, hint }` (see §5). Every tool also accepts `projectRoot?` (see Conventions).
 
 | Tool | Input | Output |
 |---|---|---|
-| `start_round` | `{ title, brief, items: { id, label, bet, entry, files: { path, html }[] }[1..3], recommended, questions?, projectRoot? }` | `{ roundId, url, warnings: CheckIssue[] }` |
-| `await_feedback` | `{ roundId, maxWaitSeconds?: number /* ≤45, default 40 */ }` | `{ status: "pending" \| "complete" \| "cancelled", partial?: Summary, result?: Result }` |
+| `start_round` | `{ title, brief, items: { id, label, bet, entry, files: TwinFile[] }[1..3], recommended, questions? }` | `{ roundId, url, warnings: CheckIssue[] }` or `E_CHECK` |
+| `await_feedback` | `{ roundId, maxWaitSeconds?: number /* ≤45, default 40 */ }` | `{ status: "pending" \| "complete" \| "cancelled" \| "merged", partial?: Summary, result?: Result }` |
+| `cancel_round` | `{ roundId }` | `{ status: "cancelled" }` |
 | `get_round` | `{ roundId }` | `{ round: Round, summary: Summary }` |
 | `list_rounds` | `{ status?, limit?: number /* default 10 */ }` | `{ rounds: { id, title, status, createdAt }[] }` |
-| `merge_round` | `{ roundId, itemId? /* default = picked */ }` | `{ version: number }` or `E_BASE_CHANGED` with the conflicting paths |
-| `twin_read` | `{ paths?: string[], version?: number }` | `{ version, files: { path, html }[], screens: { id, name?, route? }[], blocks: string[] }` |
-| `twin_write` | `{ files: { path, html }[], note? }` | `{ version, warnings: CheckIssue[] }` |
-| `get_taste` | `{ screens?: string[], category? }` | `{ markdown, rules: Rule[] }` (accepted rules, plus proposed ones marked) |
-| `propose_rules` | `{ roundId, rules: { text, why?, scope, category, evidenceItemId?, quote? }[1..5] }` | `{ proposed: string[] /* rule ids */ }` |
+| `merge_round` | `{ roundId, itemId? /* default = winner */ }` | `{ version: number }` or `E_BASE_CHANGED` with the conflicting paths |
+| `twin_read` | `{ paths?: string[], version?: number }` | `{ version, files: TwinFile[], screens: { id, name?, route?, tags? }[], blocks: string[] }` |
+| `twin_write` | `{ files: TwinFile[], note? }` | `{ version, warnings: CheckIssue[] }` |
+| `get_taste` | `{ screens?: string[], category? }` | `{ markdown, rules: RuleView[] }` (accepted rules, plus proposed ones marked) |
+| `propose_rules` | `{ roundId, rules: ProposedRule[1..5] }` | `{ proposed: string[] /* new rule ids */, updated: string[] /* rule ids that got evidence */ }` |
 | `check` | `{ target: { path } \| { roundId, itemId } }` | `{ issues: CheckIssue[] }` |
 | `screenshot` | `{ target: { path } \| { roundId, itemId } \| { url }, viewport? }` | image content (PNG) plus `{ width, height }` |
 | `share_round` | `{ roundId, ttlHours? }` | `{ url, expiresAt }` or `E_NO_SHARE_ADAPTER` |
 
 ```ts
+type TwinFile = { path: string; html: string } | { path: string; base64: string }; // base64 only under assets/
+type ProposedRule = {
+  ruleId?: string;                    // set: add evidence to this rule instead of creating one
+  polarity?: "for" | "against";       // default "for"
+  text?: string; why?: string; scope?: Rule["scope"]; category?: Rule["category"]; // required unless ruleId is set
+  evidenceItemId?: string; quote?: string;
+};
 type Summary = { picked?: string; votes: Record<string, number>; reasons: { itemId: string; chips: string[]; note?: string }[]; answers: Record<string, unknown> };
 type Result = Summary & {
   direction: "on_track" | "refine" | "rethink";
   winner: string | "current";
-  tweaks: { path: string; from: string; to: string; kind: "class" | "text" }[];
+  tweaks: { path: string; from: string; to: string; kind: "class" | "text" }[]; // already applied to the winner's branch files
   guestVotes: { name: string; itemId: string; comment?: string }[];
 };
 type CheckIssue = { severity: "error" | "warn"; rule: string; path?: string; message: string };
 ```
 
+Tool behaviour:
+- **`start_round`** runs `check` on every item. If any issue has severity `error`, it rejects with `E_CHECK` (the issues are in `hint`) and creates no round. The agent fixes the options and calls again.
+- **`cancel_round`** sets status `cancelled` and appends a `cancel` event. Only open rounds can be cancelled (`E_ROUND_STATE`).
+- **Submit and tweaks:** on submit, the daemon applies the winner's tweaks to that item's branch files. Tweaks on other items are discarded. `merge_round` only copies branch files into `twin/`.
+- **`merge_round`** needs status `complete`. If the winner is `current`, it sets status `merged`, creates no version and returns `{ version: baseVersion }`. Otherwise it copies the branch files into `twin/`, appends a version with `roundId`, and sets status `merged`.
+- **`twin_write`** runs only the static `check` rules (no browser): `off-token`, `script-tag`, `broken-link`.
+- **Browser:** `check` (browser rules) and `screenshot` use `playwright-core` with the system Chrome or the headless shell. The headless shell is installed only by `kostprobe doctor`, never lazily in a tool call. If no browser is found: `E_BROWSER`.
+
 `check` rules in v1:
 - `off-token`: an arbitrary value such as `p-[13px]`, or a colour outside the theme.
-- `contrast`: axe-core, WCAG AA.
-- `overflow`: horizontal scroll at the configured viewport.
-- `console-error`
+- `contrast`: axe-core, WCAG AA (browser).
+- `overflow`: horizontal scroll at the configured viewport (browser).
+- `console-error` (browser)
 - `script-tag`
 - `broken-link`: a `kp:screen/` link to a screen that doesn't exist.
 - `near-duplicate`: items in one round whose DOM text and class sets overlap by more than 90 %.
 
 ## 4. Shim ↔ daemon HTTP API (internal)
 
-- The base is `http://127.0.0.1:<port>`. Every request needs the header `Authorization: Bearer <token>` from `~/.kostprobe/daemon.json`.
-- The daemon rejects a `Host` header that isn't `127.0.0.1:<port>` or `localhost:<port>`, and any cross-site `Origin`.
+- The base is `http://127.0.0.1:<port>`.
+- **Auth:** `/api/*`, `/rpc` and `/events` require the header `Authorization: Bearer <token>` from `~/.kostprobe/daemon.json`. The static UI routes (`/`, `/r/*`, `/taste`, `/assets/*`) need no token.
+- The daemon rejects a `Host` header that isn't `127.0.0.1:<port>`, and any cross-site `Origin`.
 
 | Method and path | Purpose |
 |---|---|
 | `GET /health` | `{ ok, version, pid }` |
 | `POST /rpc` | `{ tool, args, projectRoot }` returns the tool output. One endpoint for all tools, so the shim stays tiny. |
-| `GET /` and `/r/<roundId>` | UI. Opened as `/#t=<token>`; the UI keeps the token in sessionStorage and sends it as a bearer header. No cookies. |
-| `GET http://127.0.0.1:<protoPort>/p/<projectId>/<context>/<screen-id>?k=<viewKey>` | rendered prototype on the **separate prototype port**, with a CSP sandbox header; `context` is `v<N>`, `current`, or `r-…:<itemId>`; `viewKey` is a per-round HMAC so prototypes can't be listed |
-| `GET /events` | SSE for the UI (round created or updated) |
+| `GET /`, `/r/<projectId>/<roundId>`, `/taste`, `/assets/*` | UI (static, no token). Opened as `/#t=<token>`; the UI keeps the token in sessionStorage and sends it as a bearer header. No cookies. |
+| `GET /api/rounds?status=` | rounds of all projects, newest first, for the inbox |
+| `GET /api/rounds/<projectId>/<roundId>` | `{ round, summary }` |
+| `POST /api/rounds/<projectId>/<roundId>/events` | body = a `FeedbackEvent` without `at` and `reviewer`; the daemon adds both (`reviewer: { kind: "owner" }`) |
+| `PATCH /api/projects/<projectId>/rules/<id>` | `{ status?, text? }`; accept, edit, reject or retire a rule |
+| `GET http://127.0.0.1:<protoPort>/p/<projectId>/<context>/<screen-id>?k=<viewKey>` | rendered prototype on the **separate prototype port**, with `Content-Security-Policy: sandbox allow-scripts; connect-src 'none'`; `context` is `v<N>`, `current`, or `r-…:<itemId>`; `viewKey` is a per-round HMAC so prototypes can't be listed |
+| `GET /events` | SSE for the UI (round created or updated). The UI reads it with `fetch()` streaming (so it can send the bearer header), not `EventSource`. |
 
 - `projectId` is the first 12 hex characters of sha256 of the real path of the project root. It is in-memory only and never written to disk.
-- **Lockfile** `~/.kostprobe/daemon.json`: `{ schemaVersion: 1, port, protoPort, pid, token, version, startedAt }`, file mode 0600. `KOSTPROBE_HOME` overrides `~/.kostprobe` (tests).
+- **Lockfile** `~/.kostprobe/daemon.json`: `{ schemaVersion: 1, port, protoPort, pid, token, version, startedAt }`, file mode 0600 (POSIX). `KOSTPROBE_HOME` overrides `~/.kostprobe` (tests).
+- **State:** files are the source of truth. The daemon's memory is a cache only.
 - **Start-up:**
   1. The shim reads the lockfile and calls `/health`.
   2. If that fails, it creates `daemon.lock` with `O_EXCL`, spawns `kostprobe daemon` detached, polls `/health` for up to 5 s, then removes `daemon.lock`.
@@ -193,37 +230,42 @@ type CheckIssue = { severity: "error" | "warn"; rule: string; path?: string; mes
 
 | Code | When |
 |---|---|
-| `E_PATH` | absolute path, `..`, or a path outside `twin/` |
+| `E_PATH` | absolute path, `..`, or a path that doesn't start with `screens/`, `blocks/` or `assets/` |
 | `E_SCRIPT` | `<script>` or an inline `on*=` handler in an agent-written file |
-| `E_SCHEMA` | the input fails validation; `hint` names the field |
-| `E_NOT_FOUND` | unknown round, screen or version |
-| `E_ROUND_STATE` | e.g. merging an open round, or picking in a closed one |
+| `E_SCHEMA` | the input fails validation (including block nesting deeper than 8 or a block cycle); `hint` names the field |
+| `E_NOT_FOUND` | unknown round, screen, version or rule, or no `kostprobe/config.json` above the project root |
+| `E_ROUND_STATE` | e.g. merging an open round, cancelling a closed one, or picking in a closed one |
 | `E_BASE_CHANGED` | a twin file changed after the branch was made; `hint` lists the paths |
+| `E_CHECK` | `start_round` found `error`-severity check issues; `hint` lists them |
 | `E_TAILWIND` | Tailwind isn't found in the project, or the version is unsupported; `hint` names the supported versions |
+| `E_BROWSER` | no Chrome and no headless shell; `hint` says to run `kostprobe doctor` |
 | `E_NO_SHARE_ADAPTER` | `share_round` called without `kostprobe connect` |
 | `E_DAEMON` | the daemon can't be started; `hint` points to `kostprobe doctor` |
 
 ## 6. Review UI behaviour
 
 - **Inbox (`/`):** open rounds of all projects, newest first, each showing its project name and `sessionLabel`. A new round shows a browser notification if permission was granted.
-- **Round view (`/r/<id>`):**
+- **Round view (`/r/<projectId>/<roundId>`):**
   - The brief sits on top.
-  - Columns: **Current** first, then items in random order, with the recommended one marked "Agent's pick". Every column is a clickable prototype in a phone frame at `config.viewport`.
-  - Under each column: reason chips (e.g. `too busy`, `too plain`, `off-brand`, `unclear`, `copy`, `love it`, localised by `config.locale`) and an optional note.
-  - The bottom bar has Pick (required) and Direction (on track / refine / rethink; default `on_track` when the agent's pick wins, otherwise `refine`), then Submit.
+  - Columns: **Current** first, then items in a shuffled order seeded deterministically from the round ID, with the recommended one marked "Agent's pick". Every column is a clickable prototype in a phone frame at `config.viewport`.
+  - Under each column: reason chips (e.g. `too-busy`, `too-plain`, `off-brand`, `unclear`, `copy`, `love-it`, labels localised by `config.locale`) and an optional note.
+  - The bottom bar has Pick (required) and Direction (on track / refine / rethink; default `on_track` when the agent's pick wins, otherwise `refine`), then Submit. A Cancel button closes the round without a decision (`cancel` event).
   - Keys: `1`–`4` focus a column, `Enter` picks the focused one, `R` opens the note, `T` toggles the tweak panel, `S` shares, `Cmd/Ctrl+Enter` submits.
 - **Tweak panel:**
   - Click an element to see its Tailwind classes grouped as spacing, size, colour, type, radius and other.
   - Each group steps through the theme scale with `←`/`→`. Text nodes can be edited in place.
-  - Every change is applied live and recorded as a `tweak` event. On submit, tweaks on the winner are written into the branch files, so the merge carries them.
+  - Every change is applied live in the preview and recorded as a `tweak` event. On submit, the daemon writes the winner's tweaks into its branch files; tweaks on other items are discarded.
 - **Taste (`/taste`):** proposed rules at the top, with Accept / Edit / Reject. After that come conflicts, then accepted rules by category, and stale rules collapsed at the bottom.
-- **Shared page:** the round view without the tweak panel or Submit, with a name field (stored in localStorage), a vote button per column and a comment field. It shows "Thanks, X will decide" after voting.
+- **Shared page:** the round view without the tweak panel, Submit or Cancel, with a name field (stored in localStorage on the vote page's origin), a vote button per column and a comment field. It shows "Thanks, X will decide" after voting.
 - **Accessibility:** everything works by keyboard with a visible focus ring, status is never shown by colour alone, and the UI meets WCAG AA contrast and respects `prefers-reduced-motion`.
 
 ## 7. Share Worker
 
-- **Routes:** `GET /s/<token>/...` serves static assets, `POST /s/<token>/vote` takes `{ name ≤ 40, itemId, comment ≤ 500 }`, and `GET /api/votes?round=<id>` returns votes (it requires the owner's API secret).
-- **Expiry:** `manifest.json` maps each token to `expiresAt`; the Worker returns 410 once a share has expired, and `kostprobe` removes expired prefixes on the next share.
+- **Routes:** `GET /s/<token>/` serves the vote page, `POST /s/<token>/vote` takes `{ name ≤ 40, itemId, comment ≤ 500 }`, and `GET /api/votes?round=<id>` returns votes with their `voteId` (it requires the owner's API secret).
+- **Prototypes:** shared prototype files are served from a separate origin (a second hostname) from the vote page and API, with the same CSP sandbox as locally, so prototype JS can't forge votes.
+- **Metadata and expiry:** share metadata (token, round, `expiresAt`) lives in D1. There is no static `manifest.json` (it would leak tokens). The Worker returns 410 once a share has expired.
+- **Uploads:** each upload replaces the whole asset set, so every share upload re-includes all live shares and drops expired ones.
+- **Guest votes:** while a shared round is open, the daemon polls `/api/votes` every 30 s and appends `vote` events, deduped by `voteId`.
 - **Abuse limits:**
   - at most 50 votes per token per hour per IP hash,
   - names and comments stored as plain text and rendered escaped,
@@ -235,8 +277,8 @@ type CheckIssue = { severity: "error" | "warn"; rule: string; path?: string; mes
 |---|---|
 | `kostprobe mcp` | Run the stdio shim (this is what MCP configs call) |
 | `kostprobe daemon` | Run the daemon in the foreground (debugging) |
-| `kostprobe init [--lean]` | Create `kostprobe/`, detect Tailwind and fonts, write the skill and the AGENTS.md pointer, print MCP config snippets |
+| `kostprobe init [--lean]` | Create `kostprobe/`, detect Tailwind and fonts, write the skill (to `.agents/skills/`, and to `.claude/skills/` unless the Claude Code plugin is installed), the AGENTS.md section and (with `--lean`) `.gitignore` lines, after showing a diff and asking; print MCP config snippets |
 | `kostprobe open [roundId]` | Open the UI |
 | `kostprobe connect cloudflare\|vercel` | Store the token in the keychain and provision the Worker and D1 |
-| `kostprobe doctor` | Check Node, Tailwind detection, daemon, lockfile, Chrome, keychain and share adapter |
+| `kostprobe doctor` | Check Node, Tailwind detection, daemon, lockfile, Chrome, keychain and share adapter; install the headless shell if Chrome is missing |
 | `kostprobe migrate` | Upgrade on-disk files to the current `schemaVersion` |
