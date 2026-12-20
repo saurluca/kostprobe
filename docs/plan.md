@@ -2,14 +2,14 @@
 
 Status: ready for handoff, 20 Dec 2026. Contract: [spec.md](spec.md). Why: [architecture.md](architecture.md). How: [engineering.md](engineering.md). Rules for agents: [../AGENTS.md](../AGENTS.md).
 
-Each ticket is one PR, under ~400 changed lines. It starts with a failing test and ends when its **Done when** holds and `pnpm check:full` passes. Tick the box in this file in the same PR. Each phase ends with a **gate**: the maintainer uses the result on a real project before the next phase starts.
+Each ticket is one PR, under ~400 changed lines. It starts with a failing test and ends when its **Done when** holds and `bun run check:full` passes. Tick the box in this file in the same PR. Each phase ends with a **gate**: the maintainer uses the result on a real project before the next phase starts.
 
 ## Decisions taken (were open questions)
 
 | Question | Decision |
 |---|---|
 | Phase 0 first? | Phase 0 (click prototype of the review UI) runs **in parallel** with Phase 1. Phase 1 builds a plain, functional UI; Phase 0's outcome restyles it in Phase 3. |
-| Workspace or single package? | pnpm workspace that publishes one package (engineering.md §1). |
+| Workspace or single package? | Bun workspace that publishes one package (engineering.md §1). |
 | Commit `.objects/` and `rounds/`? | Committed by default; `kostprobe init --lean` gitignores them. |
 | First real project? | Any Tailwind project the maintainer uses daily. CI covers `plain-web`, `tw3`, `tw4.0`, `tw4-latest` and `nativewind4`. Nothing project-specific lands in the code. |
 | Real-app adapter in v1? | No. v1 verifies against the real app with `screenshot({url})`; an adapter is "Later". |
@@ -17,7 +17,7 @@ Each ticket is one PR, under ~400 changed lines. It starts with a failing test a
 
 ## Versions (verified)
 
-Verified 20 Dec 2026 against npm (MCP server 2.6.0, TypeScript 7.1.2, Vitest 5.1.2, pnpm 11.15.1). TypeScript runs as `tsc -p` with `noEmit`. Still to re-check when P1-8 lands: Cursor CLI's MCP tool timeout (assumed ~60 s; `await_feedback` returns within 45 s).
+Verified 20 Dec 2026 against npm (MCP server 2.6.0, TypeScript 7.1.2, Vitest 5.1.2, Bun 1.4.5). TypeScript runs as `tsc -p` with `noEmit`. Still to re-check when P1-8 lands: Cursor CLI's MCP tool timeout (assumed ~60 s; `await_feedback` returns within 45 s).
 
 ## Phase 0 — Click prototype of the review UI (needs the human, 1–2 days)
 
@@ -29,11 +29,11 @@ Verified 20 Dec 2026 against npm (MCP server 2.6.0, TypeScript 7.1.2, Vitest 5.1
 The loop in its simplest form, end to end.
 
 - [ ] **P1-1 Repo scaffold.**
-  - Contents: workspace, tsconfig, Biome, oxlint, knip, Vitest projects, Playwright config, lefthook, `pnpm check` and `check:full`.
+  - Contents: workspace, tsconfig, Biome, oxlint, knip, Vitest projects, Playwright config, lefthook, `bun run check` and `check:full`.
   - CI workflow: matrix, SHA-pinned actions, actionlint, zizmor, PR-title check.
   - Repo settings files: Renovate config, issue forms, release-please config (no publish yet).
   - ADRs 0001–0013 from architecture D1–D13.
-  - **Done when:** CI is green on an empty `cli.ts` that prints its version, and `pnpm check` takes under 30 s.
+  - **Done when:** CI is green on an empty `cli.ts` that prints its version, and `bun run check` takes under 30 s.
 - [x] **P1-2 Schemas and contracts.**
   - All Zod schemas from spec §2–§5 in `src/schema/`.
   - `z.toJSONSchema()` output written to `schemas/`.

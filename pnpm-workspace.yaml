@@ -1,9 +1,0 @@
-packages:
-  - packages/*
-# Dependency build scripts are blocked unless allowed here.
-allowBuilds:
-  lefthook: true
-# pnpm's default minimumReleaseAge blocks very fresh releases; these were pinned on purpose.
-minimumReleaseAgeExclude:
-  - globster@1.0.2
-  - knip@6.57.0

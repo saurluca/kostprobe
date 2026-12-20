@@ -6,8 +6,8 @@ Thanks for helping. Kostprobe is early. Please open an issue before starting lar
 
 ```
 corepack enable
-pnpm install --frozen-lockfile
-pnpm check
+bun install --frozen-lockfile
+bun run check
 ```
 
 You need Node ≥ 22.12. The E2E tests need Chrome (or run `npx playwright install chromium-headless-shell`).
@@ -17,10 +17,10 @@ You need Node ≥ 22.12. The E2E tests need Chrome (or run `npx playwright insta
 1. Pick or open an issue. Check `docs/plan.md` for the current phase.
 2. Branch from `main`: `feat/<short-slug>` or `fix/<short-slug>`.
 3. Write a failing test, then the code. See `docs/engineering.md` §4 for which kind of test fits.
-4. Run `pnpm check:full`.
+4. Run `bun run check:full`.
 5. Open a PR with a conventional-commit title (`feat(ui): …`). We squash-merge.
 
-Changing a tool, file format or HTTP route? Update `docs/spec.md`, run `pnpm contracts:update`, and add a migration if a file format changed.
+Changing a tool, file format or HTTP route? Update `docs/spec.md`, run `bun run contracts:update`, and add a migration if a file format changed.
 
 ## Adding a Tailwind setup (fixture)
 

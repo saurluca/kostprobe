@@ -15,15 +15,15 @@ Kostprobe is a general-purpose, open-source MCP server and web UI. Coding agents
 ## Commands
 
 ```
-pnpm install --frozen-lockfile
-pnpm check            # fast gate (<30 s): biome, oxlint type-aware, tsc, knip, unit tests
-pnpm check:full       # everything CI runs: integration, fixtures, worker, ui, e2e, pack
-pnpm test:e2e         # Playwright only
-pnpm contracts:update # regenerate contracts/tools.json + schemas/ after a deliberate schema change
-pnpm dev              # daemon (watch) on fixtures/tw4-latest + UI dev server
+bun install --frozen-lockfile
+bun run check            # fast gate (<30 s): biome, oxlint type-aware, tsc, knip, unit tests
+bun run check:full       # everything CI runs: integration, fixtures, worker, ui, e2e, pack
+bun run test:e2e         # Playwright only
+bun run contracts:update # regenerate contracts/tools.json + schemas/ after a deliberate schema change
+bun run dev              # daemon (watch) on fixtures/tw4-latest + UI dev server
 ```
 
-Run `pnpm check` before every commit, and `pnpm check:full` before you call a ticket done.
+Run `bun run check` before every commit, and `bun run check:full` before you call a ticket done.
 
 ## Layout
 
@@ -67,7 +67,7 @@ Run `pnpm check` before every commit, and `pnpm check:full` before you call a ti
 
 ## Definition of done
 
-- [ ] `pnpm check:full` passes locally.
+- [ ] `bun run check:full` passes locally.
 - [ ] A test fails without the change.
 - [ ] Contract and golden diffs are reviewed and explained.
 - [ ] `schemaVersion` and a migration are added if a format changed.

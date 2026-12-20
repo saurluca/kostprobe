@@ -4,7 +4,7 @@ How we build Kostprobe. Most of it is built by coding agents, so every rule here
 
 ## 1. Repo layout
 
-A pnpm workspace that publishes **exactly one** npm package.
+A Bun workspace (package manager and script runner; the published package runs on Node) that publishes **exactly one** npm package.
 
 ```
 packages/kostprobe/        published: CLI, MCP shim, daemon. dist/ui is copied in at build time
@@ -18,7 +18,7 @@ packages/ui/               private: Vite + Preact review UI
 packages/worker/           private: Cloudflare Worker for share links (wrangler)
 fixtures/                  private test projects with exact pins: tw3, tw4.0, tw4-latest, nativewind4, plain-web
 contracts/tools.json       committed snapshot of tools/list (names plus input and output JSON Schemas)
-packages/kostprobe/schemas/*.schema.json  generated from Zod (golden test, `pnpm contracts:update`), published, referenced via $schema
+packages/kostprobe/schemas/*.schema.json  generated from Zod (golden test, `bun run contracts:update`), published, referenced via $schema
 skills/kostprobe/SKILL.md  agent skill (shipped in the npm package and in the Claude Code plugin)
 docs/                      prd, architecture, spec, plan, engineering; docs/adr/ for decisions
 ```
@@ -32,12 +32,12 @@ docs/                      prd, architecture, spec, plan, engineering; docs/adr/
 | Concern | Pick | Notes |
 |---|---|---|
 | Runtime | Node ≥ 22.12 (`engines`) | CI runs Node 22, 24 and 26. Use Node APIs only; no `Bun.*`. |
-| Package manager | pnpm 11 (`packageManager` field), committed `pnpm-lock.yaml`, `--frozen-lockfile` in CI | Dependency build scripts are blocked by default; allow-list only what's needed |
+| Package manager | Bun 1.4 (`packageManager` field, workspaces), committed `bun.lock`, `--frozen-lockfile` in CI | Bun only installs and runs scripts; tools and tests run on Node. Dependency lifecycle scripts run only for `trustedDependencies` |
 | Language | TypeScript 7 (`tsc` for type checks only, `noEmit`) | strict flags below |
 | Bundler | tsdown (ESM, `platform: node`, `target: node22`, no `.d.ts`) | lazy `import()` the daemon from the `mcp` subcommand |
 | UI | Vite + Preact | built into `packages/ui/dist`, copied to `dist/ui` |
 | Format and lint | Biome 2 | plus oxlint `--type-aware` for the promise and type rules |
-| Dead code | knip | in `pnpm check` |
+| Dead code | knip | in `bun run check` |
 | Tests | Vitest 5 (`test.projects`), Playwright for E2E | details in §4 |
 | Schemas | Zod 4 | already a dependency of MCP SDK v2; `z.toJSONSchema()` generates `schemas/` |
 | MCP | `@modelcontextprotocol/server` v2 (spec 2026-07-28) | stdio transport |
@@ -80,11 +80,11 @@ Every command runs non-interactively and exits non-zero on failure.
 
 | Command | What | Target time |
 |---|---|---|
-| `pnpm check` | `biome check` → `oxlint --type-aware` → `tsc -p tsconfig.json` → `knip` → `vitest run --project unit` | < 30 s |
-| `pnpm check:full` | `check` plus the `integration`, `fixtures`, `worker` and `ui` projects, `playwright test`, `pnpm pack` checks (`publint`, `dist/ui/index.html` present), contract check | CI |
-| `pnpm test:e2e` | Playwright only | |
-| `pnpm contracts:update` | regenerate `contracts/tools.json` and `schemas/` | |
-| `pnpm dev` | daemon in watch mode against `fixtures/tw4-latest`, plus the UI dev server | |
+| `bun run check` | `biome check` → `oxlint --type-aware` → `tsc -p tsconfig.json` → `knip` → `vitest run --project unit` | < 30 s |
+| `bun run check:full` | `check` plus the `integration`, `fixtures`, `worker` and `ui` projects, `playwright test`, `bun pack` checks (`publint`, `dist/ui/index.html` present), contract check | CI |
+| `bun run test:e2e` | Playwright only | |
+| `bun run contracts:update` | regenerate `contracts/tools.json` and `schemas/` | |
+| `bun run dev` | daemon in watch mode against `fixtures/tw4-latest`, plus the UI dev server | |
 
 Pre-commit (lefthook) runs only `biome check --write --staged`. CI enforces the rest.
 
@@ -129,7 +129,7 @@ Golden or contract updates (`-u`, `contracts:update`) need a line in the PR expl
   - The very first publish is done by hand by a maintainer. After that, configure the trusted publisher on npmjs.com and enable direct publish.
 - **Renovate:** `config:recommended`, `helpers:pinGitHubActionDigests`, `minimumReleaseAge: "3 days"`, lockfile maintenance. Fixtures `tw3`, `tw4.0` and `nativewind4` are pinned and excluded; only `tw4-latest` follows releases.
 - **Supply chain:**
-  - `pnpm audit --prod --audit-level high` blocks CI.
+  - `bun audit --prod --audit-level=high` blocks CI.
   - The OpenSSF Scorecard action runs, with a badge in the README.
   - GitHub private vulnerability reporting is on.
 

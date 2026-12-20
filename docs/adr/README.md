@@ -15,3 +15,4 @@ Format: MADR. To change a decision, write a new ADR that supersedes the old one;
 - [0011. Sharing via a Cloudflare Workers adapter](0011-sharing-cloudflare-workers.md)
 - [0012. Screenshots and checks with playwright-core](0012-playwright-screenshots-checks.md)
 - [0013. Agent guidance via MCP instructions, SKILL.md and plugin](0013-agent-guidance.md)
+- [0014. Bun as package manager and script runner](0014-bun-package-manager.md)
