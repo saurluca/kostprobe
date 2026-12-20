@@ -28,7 +28,7 @@ Verified 20 Dec 2026 against npm (MCP server 2.6.0, TypeScript 7.1.2, Vitest 5.1
 
 The loop in its simplest form, end to end.
 
-- [ ] **P1-1 Repo scaffold.**
+- [x] **P1-1 Repo scaffold.**
   - Contents: workspace, tsconfig, Biome, oxlint, knip, Vitest projects, Playwright config, lefthook, `bun run check` and `check:full`.
   - CI workflow: matrix, SHA-pinned actions, actionlint, zizmor, PR-title check.
   - Repo settings files: Renovate config, issue forms, release-please config (no publish yet).
@@ -42,7 +42,7 @@ The loop in its simplest form, end to end.
 - [x] **P1-3 Safe file layer.**
   - Path containment (realpath), atomic writes, JSONL append, `KOSTPROBE_HOME`.
   - **Done when:** tests cover traversal, symlink escape, NUL bytes, absolute paths and concurrent appends.
-- [ ] **P1-4 Daemon and shim lifecycle.** (Code and tests done; tick once CI is green on macOS and Windows.)
+- [x] **P1-4 Daemon and shim lifecycle.**
   - Lockfile, `O_EXCL` spawn lock, health check, token, Host and Origin checks, version-mismatch restart.
   - `/rpc`, `/health`, `/events`.
   - **Done when:** the integration tests in engineering.md §4 pass (two shims racing leave one daemon; after `kill -9` the next start takes over; 401 and 403 cases), on Linux, macOS and Windows.
