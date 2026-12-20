@@ -28,19 +28,19 @@ const EMPTY: Reason = { chips: [], note: "" };
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /**
- * Fit all phone frames side by side, never larger than 1:1 and never unreadably small. Per column:
- * 12 px frame border, 24 px padding, 24 px gap; 32 px page padding; ~360 px brief and bars.
+ * Fit all phone frames side by side by width, never larger than 1:1 and never below 70 %, so text
+ * stays readable; the page scrolls instead (down, or sideways when the window is narrow). Per
+ * column: 12 px frame border, 24 px padding, 24 px gap; 32 px page padding.
  */
-function useScale(cols: number, w: number, h: number): number {
-  const fit = () =>
-    Math.max(0.4, Math.min(1, (innerWidth - 32 - cols * 60) / (cols * w), (innerHeight - 360) / h));
+function useScale(cols: number, w: number): number {
+  const fit = () => Math.max(0.7, Math.min(1, (innerWidth - 32 - cols * 60) / (cols * w)));
   const [s, setS] = useState(fit);
   useEffect(() => {
     const on = () => setS(fit());
     on();
     addEventListener("resize", on);
     return () => removeEventListener("resize", on);
-  }, [cols, w, h]);
+  }, [cols, w]);
   return s;
 }
 
@@ -69,11 +69,7 @@ export function RoundView(props: { token: string; projectId: string; roundId: st
   const cols = round ? columnOrder(round) : [];
   const open = round?.status === "open" && !done;
   const dir = direction ?? defaultDirection(pick, round?.recommended ?? "");
-  const scale = useScale(
-    cols.length || 1,
-    detail?.viewport.width ?? 390,
-    detail?.viewport.height ?? 844,
-  );
+  const scale = useScale(cols.length || 1, detail?.viewport.width ?? 390);
 
   async function send(events: EventBody[], outcome: typeof done) {
     setBusy(true);

@@ -8,8 +8,8 @@ import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { tools } from "../../src/schema/tools.ts";
 import { probe, readLockfile } from "../../src/shim/daemon-client.ts";
+import { LISTED } from "../../src/shim/mcp.ts";
 import { linkNodeModules } from "../helpers/link.ts";
 
 // Real processes of the built CLI (engineering.md §4, integration).
@@ -107,7 +107,7 @@ describe("kostprobe mcp", () => {
     );
     try {
       expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual(
-        Object.keys(tools).sort(),
+        [...LISTED].sort(),
       );
       const r = await client.callTool({
         name: "twin_write",

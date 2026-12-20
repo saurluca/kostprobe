@@ -77,13 +77,18 @@ export interface ShimOptions {
   cwd: string;
 }
 
-/** The MCP server: every tool in `schema/tools.ts`, each forwarded to the daemon. */
+/** Tools whose schema is fixed but whose daemon handler lands later (plan.md P3-3, P3-4, P4). */
+const PLANNED: ReadonlySet<ToolName> = new Set(["check", "screenshot", "share_round"]);
+/** The tools the shim lists: every tool in `schema/tools.ts` that the daemon implements. */
+export const LISTED = (Object.keys(tools) as ToolName[]).filter((n) => !PLANNED.has(n));
+
+/** The MCP server: every listed tool, each forwarded to the daemon. */
 export function createShim(opts: ShimOptions): McpServer {
   const server = new McpServer(
     { name: "kostprobe", version: opts.version },
     { instructions: INSTRUCTIONS },
   );
-  for (const name of Object.keys(tools) as ToolName[]) {
+  for (const name of LISTED) {
     const t = tools[name];
     server.registerTool(
       name,

@@ -1,7 +1,6 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
-import { tools } from "../src/schema/tools.ts";
-import { createShim, INSTRUCTIONS } from "../src/shim/mcp.ts";
+import { createShim, INSTRUCTIONS, LISTED } from "../src/shim/mcp.ts";
 
 async function connect() {
   const server = createShim({
@@ -23,7 +22,7 @@ describe("MCP shim", () => {
   it("tools/list matches contracts/tools.json", async () => {
     const client = await connect();
     const { tools: listed } = await client.listTools();
-    expect(listed.map((t) => t.name)).toEqual(Object.keys(tools));
+    expect(listed.map((t) => t.name)).toEqual(LISTED);
     const contract = listed.map(({ name, inputSchema, outputSchema }) => ({
       name,
       inputSchema,

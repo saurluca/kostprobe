@@ -53,7 +53,7 @@ Twin paths are POSIX, relative to `kostprobe/twin/`, and start with `screens/`, 
 
 ## 4. Run the round without blocking yourself
 
-1. `start_round` with a short `title` and a `brief` (what is being decided and why). It runs `check` and rejects with `E_CHECK` if any issue is an `error`: fix those and call again. Tell the human in one line what is being decided and give them the URL. If the decision no longer matters, call `cancel_round`.
+1. `start_round` with a short `title` and a `brief` (what is being decided and why). It checks every option and rejects with `E_CHECK` if any issue is an `error`: fix those and call again. Tell the human in one line what is being decided and give them the URL. If the decision no longer matters, call `cancel_round`.
 2. Call `await_feedback({ roundId })`. It returns within 45 s. While the status is `pending`, call it again; if you have other work that doesn't depend on the decision, do it between calls. Never sleep or poll the URL yourself.
 3. When the result arrives:
    - **`on_track`:** `merge_round`, then implement. If it fails with `E_BASE_CHANGED`, the twin changed since the round started: rebuild the listed files on the new version and run the round again.
@@ -72,4 +72,4 @@ Twin paths are POSIX, relative to `kostprobe/twin/`, and start with `screens/`, 
 ## 6. Build the real thing
 
 - Treat the merged prototype as the spec. Implement it in the project's real stack, keeping class names where the stack uses Tailwind.
-- Then `screenshot` the real app (a URL) and the twin screen, compare the two yourself, and fix any visible differences before saying you're done.
+- Then compare the real screen with the merged twin screen and fix visible differences before saying you're done.

@@ -157,7 +157,7 @@ type RuleView = Rule & { effectiveStrength: number; stale: boolean; conflict: bo
   - The daemon rewrites it after every change to `rules.json`, so between changes it shows decay as of the last write; `get_taste` always renders at read time.
 
 ## 3. MCP tools
-
+ The shim lists only tools the daemon implements: `check`, `screenshot` and `share_round` stay unlisted until their tickets (P3-3, P3-4, P4) land.
 All tools return `structuredContent` that matches the output schema, plus one `text` block: a one-line summary, then the same JSON (for clients that ignore `structuredContent`). Errors return `isError: true` with `structuredContent: { code, message, hint }` and a text block `CODE: message` plus the hint (see §5). Every tool also accepts `projectRoot?` (see Conventions). Input is validated by the daemon, not the shim, so bad input answers `E_PATH` or `E_SCHEMA` rather than a generic MCP error.
 
 | Tool | Input | Output |
