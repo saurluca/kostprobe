@@ -32,7 +32,7 @@ Reduce cognitive load and decision fatigue so one person ships faster, better-lo
 ## 4. Users
 
 - **Primary:** developer-designer on a laptop, next to Claude Code / Codex / Cursor.
-- **Secondary:** co-founders and others who vote by link on their phone, no login. They advise; the owner decides.
+- **Secondary:** teammates and stakeholders (co-founders, clients, testers) who vote by link on their phone, no login. They advise; the owner decides.
 
 ## 5. Core concepts
 
@@ -59,7 +59,7 @@ Example: version 12 has 30 screens. A round on the progress screen opens branche
    3. A browser tab (or the in-chat view) shows them clickable, next to the current version.
    4. You pick, give one reason chip or a short note, and optionally tweak tokens directly (spacing, colour, text). Tweaks save into the branch.
    5. The agent merges, proposes rules, and you confirm them with one tap.
-3. **Share:** one click creates an expiring, unguessable link (no login) to a static snapshot. Co-founders tap through and vote with an optional comment. You see the votes and make the call.
+3. **Share:** one click creates an expiring, unguessable link (no login) to a static snapshot. Reviewers tap through and vote with an optional comment. You see the votes and make the call.
 4. **To the app:** the agent uses the merged prototype as the spec, writes the real code (any web or RN stack), screenshots the result and compares it to the prototype. Mechanical HTML→RN conversion is a later experiment.
 
 ## 7. Agent interface (MCP, async)
@@ -97,10 +97,7 @@ No database and no telemetry.
 
 ## 11. Open questions
 
-- Is the clickable twin rendered with plain HTML pages plus links, or as a small SPA with routes and state?
-- Do direct tweaks save as diffs on Tailwind classes, or as free edits?
-- In-chat view (MCP Apps) or browser tab first?
-- Should a real-app adapter (Expo web route) be part of v1 or v2?
+Resolved in [plan.md](plan.md) ("Decisions taken") and [spec.md](spec.md).
 
 ## Sources
 

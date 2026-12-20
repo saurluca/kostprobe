@@ -22,7 +22,7 @@ Status: proposal, 20 Dec 2026. Based on [prd.md](prd.md) and the research in the
 
 | # | Decision | Why | Rejected |
 |---|---|---|---|
-| D1 | **TypeScript on Node ≥20**, distributed via npm (`npx -y kostprobe mcp`). Bun binaries later. | Every agent user has Node; Tailwind config and Playwright are JS; MCP SDK v2 is the reference. | Rust (has to call Node for Tailwind anyway), Node SEA (experimental). |
+| D1 | **TypeScript on Node ≥22.12** (Node 20 is EOL since Apr 2026), distributed via npm (`npx -y kostprobe mcp`). Bun binaries later. Tooling: see [engineering.md](engineering.md). | Every agent user has Node; Tailwind config and Playwright are JS; MCP SDK v2 is the reference. | Rust (has to call Node for Tailwind anyway), Node SEA (experimental). |
 | D2 | **MCP SDK v2** (`@modelcontextprotocol/server`, 2026-07-28 spec), stdio transport. | Current SDK; v1 only gets fixes. | v1 SDK, SSE. |
 | D3 | **Async rounds**: `start_round` returns at once; `await_feedback` returns within **~45 s** with `pending` + partial results and the agent calls again. Send progress notifications when a token is given. | Timeouts differ: Cursor CLI ~60 s, Codex 60–300 s. Only Claude Code supports MCP Tasks. | One blocking call (TasteLab), Tasks as the core path. |
 | D4 | **Shared daemon via lockfile** `~/.kostprobe/daemon.json` `{port,pid,token,version}`; the shim spawns it detached if it's missing. Binds 127.0.0.1, checks the Host header, requires a per-launch token. | Parallel sessions share one tab; no port clashes. | One server per session (TasteLab's default). |
@@ -84,11 +84,14 @@ kostprobe/
 
 ## 6. Security
 
-- The daemon binds 127.0.0.1 only. It checks Host/Origin headers and requires a token on every request.
-- Prototype iframes are sandboxed with `allow-scripts` only and have no access to the daemon API.
-- Shares hold only static prototype HTML/CSS and never app data. Links are unguessable and expire; the Worker refuses expired prefixes.
-- Deploy tokens live in the OS keychain and never in the repo.
-- No telemetry.
+Full checklist in [engineering.md](engineering.md#security). In short:
+- **Binding and headers:** the daemon binds 127.0.0.1 only. It checks the `Host` header (DNS rebinding), rejects any foreign `Origin` with 403, and sends no CORS headers.
+- **Token:** every API request needs a per-launch bearer token. The UI receives it in the URL fragment and keeps it in sessionStorage. There are no cookies, so CSRF can't happen.
+- **Prototypes:** served from a **second port** (separate origin) with `Content-Security-Policy: sandbox allow-scripts`, and framed with `sandbox="allow-scripts"`, never `allow-same-origin`. The UI accepts `postMessage` only from the iframe's own window and validates every message.
+- **File serving:** only from `<project>/kostprobe/`, with realpath containment checks, an extension allowlist and `nosniff`.
+- **Shares:** static prototype HTML/CSS only, never app data. Links are unguessable and expire.
+- **Secrets:** deploy tokens go in the OS keychain; `~/.kostprobe` has mode 0700.
+- **Trust model:** compiling Tailwind runs the project's own config code, the same as the project's build does. No telemetry.
 
 ## 7. Risks
 

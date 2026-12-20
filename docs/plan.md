@@ -1,98 +1,163 @@
-# Kostprobe — build plan (v0)
+# Kostprobe — build plan
 
-Status: proposal, 20 Dec 2026. Architecture: [architecture.md](architecture.md). Each phase ends with something usable, and you dogfood it in a real app before the next phase starts.
+Status: ready for handoff, 20 Dec 2026. Contract: [spec.md](spec.md). Why: [architecture.md](architecture.md). How: [engineering.md](engineering.md). Rules for agents: [../AGENTS.md](../AGENTS.md).
 
-## Phase 0 — Click prototype of Kostprobe itself (1–2 days)
+Each ticket is one PR, under ~400 changed lines. It starts with a failing test and ends when its **Done when** holds and `pnpm check:full` passes. Tick the box in this file in the same PR. Each phase ends with a **gate**: the maintainer uses the result on a real project before the next phase starts.
 
-Goal: feel the review flow before building it.
+## Decisions taken (were open questions)
 
-- Static HTML click prototype covering the inbox, a round view (current version vs 2 branches, recommended pick, reason chips), the tweak panel, the taste page, and the shared vote page on a phone.
-- Built in the format of decision D6 (one HTML file per screen plus Alpine), so it also tests that format.
-- **Done when:** you have clicked through it and settled the open UX questions (keyboard set, reason chips, where tweaks live).
+| Question | Decision |
+|---|---|
+| Phase 0 first? | Phase 0 (click prototype of the review UI) runs **in parallel** with Phase 1. Phase 1 builds a plain, functional UI; Phase 0's outcome restyles it in Phase 3. |
+| Workspace or single package? | pnpm workspace that publishes one package (engineering.md §1). |
+| Commit `.objects/` and `rounds/`? | Committed by default; `kostprobe init --lean` gitignores them. |
+| First real project? | Any Tailwind project the maintainer uses daily. CI covers `plain-web`, `tw3`, `tw4.0`, `tw4-latest` and `nativewind4`. Nothing project-specific lands in the code. |
+| Real-app adapter in v1? | No. v1 verifies against the real app with `screenshot({url})`; an adapter is "Later". |
+| In-chat (MCP Apps) or browser tab? | Browser tab in v1. |
+
+## Phase 0 — Click prototype of the review UI (needs the human, 1–2 days)
+
+- [ ] **P0-1** Write static prototypes in the twin format (spec §2.2) for: inbox, round view (current plus 2 items), tweak panel, taste page, shared vote page (phone). Put them in `docs/prototype/`.
+  **Done when:** the maintainer has clicked through them and written answers to these in `docs/prototype/NOTES.md`: final reason chips, keyboard set, tweak panel placement, and what the taste page shows first.
 
 ## Phase 1 — Walking skeleton (about 1 week)
 
-Goal: a real round from Claude Code, end to end, on localhost.
+The loop in its simplest form, end to end.
 
-- Repo setup:
-  - pnpm workspace with `packages/server` (shim plus daemon) and `packages/ui` (Vite + Preact).
-  - TypeScript strict, Vitest, Biome, GitHub Actions running on Node 20 and 22.
-- Shim → daemon: lockfile, detached spawn, health check, token, 127.0.0.1 only (D4).
-- Tools: `start_round`, `await_feedback` (45 s cap plus progress), `twin_read`, `twin_write`.
-- Prototype serving:
-  - screens and branch files from `kostprobe/`,
-  - vendored Alpine,
-  - `<kp-block>` expansion,
-  - Tailwind v4 compile from the project's own install (D8).
-- UI: inbox and round view, pick plus a one-line reason, results saved to `feedback.jsonl`.
-- `npx kostprobe init`: writes `config.json`, finds the Tailwind entry and fonts, writes `SKILL.md` and the AGENTS.md pointer.
-- **Done when:** in a test project, Claude Code opens a round with 2 screens styled in the project's tokens, you pick one in the browser, and the agent receives the winner and the reason. Two parallel sessions share one tab.
+- [ ] **P1-1 Repo scaffold.**
+  - Contents: workspace, tsconfig, Biome, oxlint, knip, Vitest projects, Playwright config, lefthook, `pnpm check` and `check:full`.
+  - CI workflow: matrix, SHA-pinned actions, actionlint, zizmor, PR-title check.
+  - Repo settings files: Renovate config, issue forms, release-please config (no publish yet).
+  - ADRs 0001–0013 from architecture D1–D13.
+  - **Done when:** CI is green on an empty `cli.ts` that prints its version, and `pnpm check` takes under 30 s.
+- [ ] **P1-2 Schemas and contracts.**
+  - All Zod schemas from spec §2–§5 in `src/schema/`.
+  - `z.toJSONSchema()` output written to `schemas/`.
+  - Migration framework with a v1 sample per format.
+  - **Done when:** unit tests parse every sample, reject invalid ones with `E_SCHEMA` and a field hint, and `schemas/*.json` are generated and committed.
+- [ ] **P1-3 Safe file layer.**
+  - Path containment (realpath), atomic writes, JSONL append, `KOSTPROBE_HOME`.
+  - **Done when:** tests cover traversal, symlink escape, NUL bytes, absolute paths and concurrent appends.
+- [ ] **P1-4 Daemon and shim lifecycle.**
+  - Lockfile, `O_EXCL` spawn lock, health check, token, Host and Origin checks, version-mismatch restart.
+  - `/rpc`, `/health`, `/events`.
+  - **Done when:** the integration tests in engineering.md §4 pass (two shims racing leave one daemon; after `kill -9` the next start takes over; 401 and 403 cases), on Linux, macOS and Windows.
+- [ ] **P1-5 Tailwind v4 adapter.**
+  - Detect the project's Tailwind, compile with `@tailwindcss/node`, cache one compiler per theme hash, incremental `build`.
+  - **Done when:** golden CSS matches for `tw4.0`, `tw4-latest` and `plain-web`, and an unsupported version gives `E_TAILWIND` with a hint.
+- [ ] **P1-6 Renderer.**
+  - Expand `<kp-block>`, rewrite `kp:screen/` links, inject head assets (CSS, fonts, vendored Alpine, overlay).
+  - Prototype port with the CSP sandbox header and `viewKey`.
+  - Reject `<script>` and `on*=`.
+  - **Done when:** golden HTML tests pass, and `E_SCRIPT` and `broken-link` cases are covered.
+- [ ] **P1-7 Twin tools.** `twin_read`, `twin_write` (validate, render check, write files, create a version).
+  - **Done when:** MCP in-memory tests cover writing two screens, reading them back, `E_PATH`, and a version line being written.
+- [ ] **P1-8 Round tools.**
+  - `start_round`, `await_feedback` (≤45 s, partial results, progress notifications), `get_round`, `list_rounds`.
+  - `feedback.jsonl` events from spec §2.5.
+  - **Done when:** in-memory tests cover the pending → complete flow, a 45 s cap returning `pending`, a cancelled round, and output that matches `outputSchema`. `contracts/tools.json` is committed.
+- [ ] **P1-9 Review UI v0.**
+  - Inbox, round view with current plus items in phone frames, pick, reason chips plus a note, direction, submit, keyboard keys.
+  - Token taken from the URL fragment.
+  - **Done when:** the Playwright E2E below passes.
+- [ ] **P1-10 `init` and skill.**
+  - `kostprobe init` detects Tailwind and fonts and writes `config.json`, the skill (`.agents/skills/` and `.claude/skills/`), the AGENTS.md pointer, and MCP config snippets for Claude Code, Codex and Cursor.
+  - `kostprobe open` and `doctor` (basic).
+  - **Done when:** an integration test runs `init` on each fixture and checks the written files, and the Inspector smoke test lists all tools.
 
-## Phase 2 — The twin and the taste ledger (about 1 week)
+**Phase 1 E2E** (`e2e/phase1.spec.ts`):
+1. A scripted MCP client runs `init` on `tw4-latest` and writes 2 screens via `twin_write`.
+2. It calls `start_round` with items a and b, with a recommended.
+3. The browser opens the URL and shows 3 columns styled in the fixture's theme. It picks b, adds a chip and a note, and submits.
+4. `await_feedback` returns `complete` with winner b and the reasons.
 
-Goal: rounds build on each other and taste is remembered. This is the core value.
+**Gate:** the maintainer runs one real round from Claude Code on their own project.
 
-- Versions: `versions.jsonl`, `.objects/`, `merge_round`, rollback, and the base-hash check (D10).
-- Ledger:
-  - `propose_rules`,
-  - a confirm/reject step after each round,
-  - `rules.json` plus `taste.md`,
-  - `get_taste`,
-  - strength decay and stale marking.
-- Skill v1: read the ledger first; ask only for new or broad work; 1–2 options with one recommended; diverge first, then refine.
-- Bootstrap modes: `grow` (default), `code` (the agent rebuilds screens from the source code), `screenshots` (the agent recreates them from images).
-- Tailwind v3 path plus the NativeWind v4 preset, so it works on Expo projects.
-- **Done when:** a week of real use on one app, with at least 10 rounds, at least 8 confirmed rules, and the agent visibly avoiding a rejected pattern without being told.
+## Phase 2 — Twin history and taste ledger (about 1 week)
 
-## Phase 3 — Tweaks and checks (about 1 week)
+The core value.
 
-Goal: fewer words needed, exact values come back.
+- [ ] **P2-1 Versions.**
+  - `versions.jsonl`, `.objects/`, detecting manual edits, rollback (`twin_read({version})`).
+  - **Done when:** unit tests cover creating, reading and rolling back versions and the manual-edit version.
+- [ ] **P2-2 `merge_round`.**
+  - Branch copies per item, base-hash check, `E_BASE_CHANGED`, the winner's tweaks applied.
+  - **Done when:** tests cover a clean merge, a conflict listing the paths, and a merge creating a version with `roundId`.
+- [ ] **P2-3 Taste ledger.**
+  - `rules.json`, strength, decay, stale marking, conflicts, `taste.md` rendering.
+  - `get_taste`, `propose_rules`.
+  - **Done when:** unit tests use fake time for decay and staleness, a conflict appears for "against" evidence on a strong rule, and `taste.md` matches its golden file.
+- [ ] **P2-4 Taste UI.** Proposed rules after submit (accept, edit or reject), and the `/taste` page.
+  - **Done when:** the E2E below passes.
+- [ ] **P2-5 Tailwind v3 and NativeWind v4 adapters.**
+  - PostCSS path, NativeWind preset, shims for RN-only helpers (warn on unknown ones), `@font-face` generated from `config.fonts`.
+  - **Done when:** golden CSS matches for `tw3` and `nativewind4`.
+- [ ] **P2-6 Skill v1 and bootstrap modes.**
+  - Finalise `skills/kostprobe/SKILL.md`.
+  - MCP `instructions` (key rules in the first 512 characters, ≤4,096 total).
+  - Bootstrap guidance for `grow`, `code` and `screenshots`.
+  - **Done when:** a test asserts the instruction length limits, and the skill is copied by `init`.
 
-- Tweak panel:
-  - parse5 source offsets, `data-kp-src` injection, click to select,
-  - stepping spacing, radius, colour and font through the theme scale,
-  - inline text edits,
-  - saving as class diffs with tailwind-merge and magic-string (D9).
-- `check`: off-token values, contrast (axe-core), overflow, console errors, near-duplicate variants.
-- `screenshot`: playwright-core with the system Chrome and a lazy install of the headless shell (D12). The verify step compares a twin screen with the real app at a URL.
-- **Done when:** you can fix spacing or wording in a round without typing, and the diff the agent receives touches only class or text tokens.
+**Phase 2 E2E:**
+1. Round 1 is picked with the note "too busy".
+2. The client calls `propose_rules`, and the human accepts the rule in the UI.
+3. `get_taste` returns the rule.
+4. `merge_round` creates v2.
+5. Round 2 is based on v2, and after rolling back v1 reads correctly.
+
+**Gate:** one week of real use with at least 10 rounds and at least 8 accepted rules. The agent visibly follows a rule without being reminded. Record the findings in `docs/dogfood.md`.
+
+## Phase 3 — Tweaks, checks, screenshots (about 1 week)
+
+- [ ] **P3-1 Source mapping.**
+  - parse5 offsets injected as `data-kp-src` at serve time only, plus the overlay script that selects an element and sends it via `postMessage` (validated, source-checked).
+  - **Done when:** golden tests cover the injection and a test proves files on disk stay unchanged.
+- [ ] **P3-2 Tweak panel.**
+  - Grouped classes, stepping through the theme scale, inline text edits, live incremental CSS.
+  - Tweaks recorded as events and written as class diffs (tailwind-merge plus magic-string) on submit.
+  - **Done when:** an E2E changes `p-4` to `p-6` and edits a word, and the branch file diff shows exactly those tokens.
+- [ ] **P3-3 `check`.** Every rule in spec §3, axe-core contrast through playwright-core, and the near-duplicate heuristic.
+  - **Done when:** each rule has a fixture that triggers it and one that passes.
+- [ ] **P3-4 `screenshot`.** playwright-core with the system Chrome, lazy install of the headless shell, viewport from config.
+  - **Done when:** an integration test screenshots a twin screen and a local URL, and `doctor` reports whether Chrome was found.
+- [ ] **P3-5 UI restyle** based on `docs/prototype/NOTES.md` from Phase 0. Visual snapshots on Linux.
+  - **Done when:** the visual snapshots are committed and the E2Es still pass.
+
+**Gate:** in real use, the maintainer fixes spacing or wording in a round without typing feedback.
 
 ## Phase 4 — Share and vote (about 1 week)
 
-Goal: co-founders vote by link from their phones.
+- [ ] **P4-1 Worker.**
+  - Static assets under `/s/<token>/`, `POST /vote`, `GET /api/votes` with the owner secret, the expiry manifest (410), rate limits, D1 migrations.
+  - **Done when:** `@cloudflare/vitest-plugin` tests cover serving, voting, expiry and the rate limit.
+- [ ] **P4-2 `kostprobe connect cloudflare`.**
+  - Token stored in the keychain (with a file fallback), and the Worker and D1 database provisioned once.
+  - **Done when:** tests with a mocked Cloudflare API (MSW) cover first-time setup, re-running it (idempotent), and a bad token.
+- [ ] **P4-3 `share_round`.**
+  - Static snapshot with precompiled CSS, upload with hash dedupe, pruning of expired shares.
+  - Guest votes appear in the UI and in `await_feedback` as `guestVotes`.
+  - **Done when:** an E2E against a local Miniflare runs share → vote as a guest → the vote appears in the owner UI.
+- [ ] **P4-4 Vercel adapter** (optional, can move to Later).
 
-- `kostprobe connect cloudflare`: stores the token in the keychain and creates the Worker and the D1 database once.
-- `share_round`:
-  - static snapshot with precompiled CSS,
-  - upload under `/s/<token>/`,
-  - expiry manifest and pruning of expired shares,
-  - vote and comment endpoint stored in D1.
-- Votes show up in the round view, attributed by the name each reviewer types. You still decide.
-- The tool works fully without this.
-- **Done when:** a co-founder opens the link on their phone, taps through both options and votes, and you see it within a minute.
+**Gate:** a second person votes from their phone on a real share link.
 
 ## Phase 5 — Open-source release (about 1 week)
 
-- README with a 60-second demo GIF, docs site (or just `docs/`), and examples covering plain web plus Tailwind v4 and Expo plus NativeWind.
-- Claude Code plugin plus marketplace file, and setup snippets for Codex and Cursor (recheck the Cursor docs first).
-- `kostprobe doctor`, error messages, Windows/macOS/Linux CI.
-- Release via npm with provenance and a changelog.
-- **Done when:** a stranger can go from zero to their first round in under 5 minutes by following the README.
+- [ ] **P5-1 README.** Pitch, demo GIF, a 60-second quickstart, how it works, what it is not, the security model, the Scorecard badge.
+- [ ] **P5-2 Claude Code plugin** (`.claude-plugin/marketplace.json` plus the plugin directory with the skill and `.mcp.json`) and setup docs for Codex and Cursor. Recheck the Cursor docs first; they now redirect to "Grok Build".
+- [ ] **P5-3 `doctor` complete,** with error-message review (every `hint` actionable).
+- [ ] **P5-4 Release pipeline.** release-please, publishing via trusted publishing, provenance. The maintainer does the first publish by hand.
+- [ ] **P5-5 Examples:** `examples/plain-web` and `examples/react-native-nativewind`.
 
-## Later (not v1)
+**Gate:** someone new goes from zero to their first round in under 5 minutes, using only the README.
+
+## Later
 
 - MCP Apps round card
 - MCP Tasks for Claude Code
 - Bun single binaries
-- Vercel adapter
-- a real-app adapter (Expo web variant route)
-- mechanical HTML→RN conversion
+- a real-app adapter (dev-server variant route)
+- mechanical HTML→React/RN conversion
 - a predicted verdict per option
 - Figma import
-
-## Open questions
-
-1. Phase 0 first, or start Phase 1 straight away?
-2. pnpm workspace or a single package? A single package is simpler, but the UI build has to live in it.
-3. Should `.objects/` and `rounds/` be committed by default or gitignored? The default here is commit.
-4. Should the first dogfood project be the Prevery app (Expo + NativeWind v4) or a plain web project?
+- NativeWind v5 once it's stable
