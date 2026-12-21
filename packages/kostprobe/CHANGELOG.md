@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/saurluca/kostprobe/compare/v0.1.1...v0.1.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **mcp:** drop the base64 format that made Claude Code warn on start ([4955a8f](https://github.com/saurluca/kostprobe/commit/4955a8fe14bd25bb7127793d159952c5838f896b))
+
 ## [0.1.1](https://github.com/saurluca/kostprobe/compare/v0.1.0...v0.1.1) (2026-12-21)
 
 
