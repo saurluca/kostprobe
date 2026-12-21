@@ -8,7 +8,9 @@ import type { In, Out } from "./twin.ts";
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 // Launch, load and capture each get this much, so the call stays under the 45 s limit.
-const TIMEOUT_MS = 12_000;
+// Budget within the 45 s tool limit: a cold browser start on a busy machine is the slow part.
+const LAUNCH_MS = 25_000;
+const STEP_MS = 8_000;
 
 /** What the agent may screenshot by URL: only the user's own machine (spec §3). */
 function localUrl(raw: string): string {
@@ -76,7 +78,7 @@ export function createScreenshot(daemon: () => Daemon, browser = () => findBrows
     if (!executablePath) throw noBrowser();
 
     const { chromium } = await import("playwright-core");
-    const b = await chromium.launch({ executablePath, timeout: TIMEOUT_MS }).catch((e: unknown) => {
+    const b = await chromium.launch({ executablePath, timeout: LAUNCH_MS }).catch((e: unknown) => {
       throw new KpError(
         "E_BROWSER",
         `${executablePath} did not start: ${String(e).split("\n")[0]}`,
@@ -88,7 +90,7 @@ export function createScreenshot(daemon: () => Daemon, browser = () => findBrows
         viewport: { width: viewport.width, height: viewport.height },
         deviceScaleFactor: viewport.deviceScaleFactor ?? 1,
       });
-      const res = await page.goto(url, { waitUntil: "load", timeout: TIMEOUT_MS }).catch(() => {
+      const res = await page.goto(url, { waitUntil: "load", timeout: STEP_MS }).catch(() => {
         throw new KpError(
           "E_NOT_FOUND",
           `Could not load ${url}.`,
@@ -97,7 +99,7 @@ export function createScreenshot(daemon: () => Daemon, browser = () => findBrows
       });
       if (!("url" in input.target) && res && !res.ok())
         throw protoError(res.status(), await res.text());
-      const png = await page.screenshot({ type: "png", timeout: TIMEOUT_MS });
+      const png = await page.screenshot({ type: "png", timeout: STEP_MS });
       // PNG IHDR: width and height are the big-endian words at bytes 16 and 20.
       return {
         width: png.readUInt32BE(16),

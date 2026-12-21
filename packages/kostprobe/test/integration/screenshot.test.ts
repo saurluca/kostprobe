@@ -45,7 +45,7 @@ describe.skipIf(!browser)("screenshot", () => {
     });
     await new Promise<void>((ok) => site.listen(0, "127.0.0.1", ok));
     sitePort = (site.address() as AddressInfo).port;
-  }, 30_000);
+  }, 45_000);
   afterAll(async () => {
     site?.close();
     await h?.close();
@@ -55,7 +55,7 @@ describe.skipIf(!browser)("screenshot", () => {
     const r = shot(await h.call("screenshot", { target: { path: "screens/home.html" } }));
     expect([r.width, r.height]).toEqual([390, 844]);
     expect([r.png.readUInt32BE(16), r.png.readUInt32BE(20)]).toEqual([390, 844]);
-  }, 30_000);
+  }, 45_000);
 
   it("captures a round item's entry screen", async () => {
     const s = await h.call("start_round", {
@@ -78,7 +78,7 @@ describe.skipIf(!browser)("screenshot", () => {
     expect(errorOf(await h.call("screenshot", { target: { roundId, itemId: "b" } })).code).toBe(
       "E_SCHEMA",
     );
-  }, 30_000);
+  }, 45_000);
 
   it("captures a 127.0.0.1 and a localhost URL at the given viewport", async () => {
     const viewport = { width: 320, height: 200, deviceScaleFactor: 2 };
@@ -87,7 +87,7 @@ describe.skipIf(!browser)("screenshot", () => {
       const r = shot(await h.call("screenshot", { target: { url }, viewport }));
       expect([r.width, r.height]).toEqual([640, 400]);
     }
-  }, 30_000);
+  }, 45_000);
 
   it("reports a missing screen and an unreachable app", async () => {
     const missing = await h.call("screenshot", { target: { path: "screens/nope.html" } });
@@ -96,7 +96,7 @@ describe.skipIf(!browser)("screenshot", () => {
     expect(errorOf(block).code).toBe("E_SCHEMA");
     const down = await h.call("screenshot", { target: { url: "http://127.0.0.1:1/" } });
     expect(errorOf(down)).toMatchObject({ code: "E_NOT_FOUND", hint: /running/ });
-  }, 30_000);
+  }, 45_000);
 });
 
 describe("screenshot without a browser", () => {
