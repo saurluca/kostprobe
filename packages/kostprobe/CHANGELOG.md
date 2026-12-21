@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/saurluca/kostprobe/compare/v0.1.0...v0.1.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **init:** print `bunx kostprobe mcp` when run through bunx ([d07bc8d](https://github.com/saurluca/kostprobe/commit/d07bc8d0d8913cb66512577ba98357b0e1e3c354))
+
 ## 0.1.0 (2026-12-20)
 
 
