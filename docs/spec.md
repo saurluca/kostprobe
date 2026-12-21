@@ -262,6 +262,7 @@ Tool behaviour:
 | `E_TAILWIND` | Tailwind isn't found in the project, or the version is unsupported; `hint` names the supported versions |
 | `E_BROWSER` | no Chrome and no headless shell; `hint` says to run `kostprobe doctor` |
 | `E_NO_SHARE_ADAPTER` | `share_round` called without `kostprobe connect` |
+| `E_SHARE` | the share host refused or failed a request (bad token, missing permission, no workers.dev subdomain, several accounts and no `CLOUDFLARE_ACCOUNT_ID`, network); `hint` says what to fix |
 | `E_DAEMON` | the daemon can't be started; `hint` points to `kostprobe doctor` |
 
 ## 6. Review UI behaviour
@@ -289,6 +290,8 @@ Tool behaviour:
 - **Metadata and expiry:** share metadata (token, round, `expiresAt`) lives in D1. There is no static `manifest.json` (it would leak tokens). The Worker returns 410 once a share has expired.
 - **Uploads:** each upload replaces the whole asset set, so every share upload re-includes all live shares and drops expired ones.
 - **Guest votes:** while a shared round is open, the daemon polls `/api/votes` every 30 s and appends `vote` events, deduped by `voteId`.
+- **Provisioning:** `kostprobe connect cloudflare` creates (or reuses) one D1 database `kostprobe` and uploads one Worker script `kostprobe` (ES module `worker.js`, shipped in the package as `dist/worker/worker.js`) through the Cloudflare REST API, with the bindings `DB` (D1) and `OWNER_SECRET` (secret text), and enables it on `https://kostprobe.<subdomain>.workers.dev`.
+- **Connection file** `~/.kostprobe/share.json`, mode 0600 (POSIX): `{ schemaVersion: 1, adapter: "cloudflare", accountId, workerName, workerUrl, d1DatabaseId, ownerSecret, apiToken?, connectedAt }`. `ownerSecret` is 32 random bytes, base64url. `apiToken` is present only when the OS keychain is unavailable; otherwise the token is in the keychain (service `kostprobe`, entry `cloudflare-api-token`; on Linux only the Secret Service counts). Code reads it through `readShareTarget(home)` (`src/share-target.ts`), which is `E_NO_SHARE_ADAPTER` when the file or the token is missing.
 - **Abuse limits:**
   - at most 50 votes per token per hour per IP hash,
   - names and comments stored as plain text and rendered escaped,
@@ -305,6 +308,12 @@ Tool behaviour:
 | `kostprobe connect cloudflare\|vercel` | Store the token in the keychain and provision the Worker and D1 |
 | `kostprobe doctor` | Check Node, Tailwind detection, daemon, lockfile, browser (the path found, or ✗), keychain and share adapter; install the headless shell if no browser is found |
 | `kostprobe migrate` | Upgrade on-disk files to the current `schemaVersion` |
+
+`kostprobe connect cloudflare` details:
+- **Token:** from `CLOUDFLARE_API_TOKEN`, else the stored token (a re-run), else a hidden prompt on a TTY. Without any of them it is `E_SHARE`. The token needs Account › Workers Scripts: Edit and Account › D1: Edit. It is stored only after provisioning succeeded.
+- **Account:** `CLOUDFLARE_ACCOUNT_ID`, else the one from `share.json`, else the token's only account; several accounts without a choice are `E_SHARE`.
+- **Idempotent:** a re-run reuses the database, the owner secret (same account) and the stored token, and uploads the Worker again. There is nothing to confirm, so there is no `--yes`.
+- **Keychain fallback:** if the OS keychain can't store the token (for example headless Linux), it goes into `share.json` and a warning is printed.
 
 `kostprobe init` details:
 - **Detection:** `tailwindcss` is resolved from the project like Node would; 3.x and 4.x are accepted, anything else is `E_TAILWIND`. The CSS entry is the first `.css` file (depth ≤ 4, skipping dot folders, `node_modules` and build output) that contains `@import "tailwindcss"` or `@tailwind`; none is `E_TAILWIND`. For v3, `css.config` is the `tailwind.config.*` in the project root. `fonts` come from `@font-face` rules with a local `url()` in the entry. `tailwind` is written as `"auto"`.

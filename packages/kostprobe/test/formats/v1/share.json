@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "adapter": "cloudflare",
+  "accountId": "0123456789abcdef0123456789abcdef",
+  "workerName": "kostprobe",
+  "workerUrl": "https://kostprobe.example.workers.dev",
+  "d1DatabaseId": "00000000-0000-4000-8000-000000000000",
+  "ownerSecret": "0123456789abcdef0123456789abcdef0123456789a",
+  "connectedAt": "2026-12-21T09:00:00Z"
+}

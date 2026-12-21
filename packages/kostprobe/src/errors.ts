@@ -9,6 +9,7 @@ export const ERROR_CODES = [
   "E_TAILWIND",
   "E_BROWSER",
   "E_NO_SHARE_ADAPTER",
+  "E_SHARE",
   "E_DAEMON",
 ] as const;
 

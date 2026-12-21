@@ -208,3 +208,19 @@ export const Lockfile = z.strictObject({
   startedAt: isoTime,
 });
 export type Lockfile = z.infer<typeof Lockfile>;
+
+// spec §7 — `~/.kostprobe/share.json`, written by `kostprobe connect cloudflare`
+export const ShareFile = z.strictObject({
+  schemaVersion,
+  $schema,
+  adapter: z.literal("cloudflare"),
+  accountId: z.string().min(1),
+  workerName: z.string().min(1),
+  workerUrl: z.url({ protocol: /^https$/ }),
+  d1DatabaseId: z.string().min(1),
+  ownerSecret: z.string().min(32),
+  // Present only when the OS keychain was unavailable (file fallback).
+  apiToken: z.string().min(1).optional(),
+  connectedAt: isoTime,
+});
+export type ShareFile = z.infer<typeof ShareFile>;
