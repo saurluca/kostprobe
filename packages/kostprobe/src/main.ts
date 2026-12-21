@@ -13,6 +13,9 @@ Commands:
   init [--lean] [--yes]
                   set up kostprobe/ in this project (--lean: gitignore history blobs,
                   --yes: apply the AGENTS.md change without asking)
+  connect cloudflare
+                  store the Cloudflare API token (CLOUDFLARE_API_TOKEN, else asked) and set up
+                  the share Worker and its D1 database; safe to re-run
   doctor          check Node, Tailwind and the daemon
   open [--print]  start the daemon if needed and open the review UI (--print: only print the URL)
   --version       print the version
@@ -28,6 +31,8 @@ export interface Io {
   cwd?: string;
   /** Asks a y/N question. Set only when stdin is a TTY. */
   ask?: (question: string) => Promise<boolean>;
+  /** Asks for a secret without echoing it. Set only when stdin is a TTY. */
+  secret?: (question: string) => Promise<string>;
 }
 
 /** Runs one CLI command and returns its exit code. */
@@ -87,6 +92,19 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         ask: io.ask,
         out: io.out,
       });
+      return 0;
+    }
+    case "connect": {
+      if (rest[0] !== "cloudflare") {
+        io.err(
+          rest[0] === "vercel"
+            ? "kostprobe connect vercel is not available yet; use cloudflare.\n"
+            : `Usage: kostprobe connect cloudflare\n`,
+        );
+        return 2;
+      }
+      const { connectCloudflare } = await import("./connect.ts");
+      await connectCloudflare({ home, env: io.env, out: io.out, err: io.err, secret: io.secret });
       return 0;
     }
     case "doctor": {

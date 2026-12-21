@@ -1,7 +1,15 @@
 import type { z } from "zod";
 import { KpError } from "../errors.ts";
 import { SCHEMA_VERSION } from "../schema/common.ts";
-import { Config, FeedbackEvent, Lockfile, Round, RulesFile, VersionLine } from "../schema/files.ts";
+import {
+  Config,
+  FeedbackEvent,
+  Lockfile,
+  Round,
+  RulesFile,
+  ShareFile,
+  VersionLine,
+} from "../schema/files.ts";
 import { parse } from "../schema/parse.ts";
 
 /** Every on-disk format, with its current schema. */
@@ -12,6 +20,7 @@ export const formats = {
   feedback: FeedbackEvent,
   rules: RulesFile,
   lockfile: Lockfile,
+  share: ShareFile,
 } as const satisfies Record<string, z.ZodType>;
 export type Format = keyof typeof formats;
 
@@ -28,6 +37,7 @@ export const steps: Record<Format, Record<number, Step>> = {
   feedback: {},
   rules: {},
   lockfile: {},
+  share: {},
 };
 
 /** Upgrade raw data to the current schemaVersion, then validate it. */
