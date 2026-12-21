@@ -157,7 +157,7 @@ type RuleView = Rule & { effectiveStrength: number; stale: boolean; conflict: bo
   - The daemon rewrites it after every change to `rules.json`, so between changes it shows decay as of the last write; `get_taste` always renders at read time.
 
 ## 3. MCP tools
- The shim lists only tools the daemon implements: `check`, `screenshot` and `share_round` stay unlisted until their tickets (P3-3, P3-4, P4) land.
+ The shim lists only tools the daemon implements: `check` and `share_round` stay unlisted until their tickets (P3-3, P4) land.
 All tools return `structuredContent` that matches the output schema, plus one `text` block: a one-line summary, then the same JSON (for clients that ignore `structuredContent`). Errors return `isError: true` with `structuredContent: { code, message, hint }` and a text block `CODE: message` plus the hint (see §5). Every tool also accepts `projectRoot?` (see Conventions). Input is validated by the daemon, not the shim, so bad input answers `E_PATH` or `E_SCHEMA` rather than a generic MCP error.
 
 | Tool | Input | Output |
@@ -205,7 +205,8 @@ Tool behaviour:
 - **`twin_read`** without `paths` returns every twin file. `.html`, `.css`, `.js` and `.svg` come back as `html` (text), everything else as `base64`. A path in `paths` that doesn't exist is `E_NOT_FOUND`. `screens` lists `screens/<id>.html` with the fields of its `kp-screen` meta; `blocks` lists block ids. `version` is the last version number (0 before the first write).
 - **`get_taste`** returns accepted and proposed rules (never rejected or retired) as `RuleView`s, filtered by `category` and, with `screens`, to rules that are global, name one of those screens, share a tag with their `kp-screen` meta, or are scoped to blocks (blocks aren't mapped to screens). `markdown` is `taste.md` rendered from the returned rules.
 - **`propose_rules`** needs an existing round (`E_NOT_FOUND`); `evidenceItemId` must be one of its items or `current` (`E_SCHEMA`). Each entry without `ruleId` creates a `proposed` rule with the next free id and one piece of evidence (`polarity` default `for`); each with `ruleId` appends evidence to that rule (`E_NOT_FOUND` if unknown) and adjusts strength as in §2.6. All entries are applied or none. The UI is told via the `rules` SSE event.
-- **Browser:** `check` (browser rules) and `screenshot` use `playwright-core` with the system Chrome or the headless shell. The headless shell is installed only by `kostprobe doctor`, never lazily in a tool call. If no browser is found: `E_BROWSER`.
+- **`screenshot`** opens the target in a fresh browser page at `viewport`, else `config.viewport` (`deviceScaleFactor` 1 if unset), waits for `load` and captures the viewport (not the full page). `{ path }` must be a screen (`screens/<id>.html`, else `E_SCHEMA`) and is shown in context `current`; `{ roundId, itemId }` shows the item's `entry` in its branch context (an unknown item is `E_SCHEMA`). A screen that can't be rendered answers the render error (`E_NOT_FOUND`, `E_TAILWIND` …). `{ url }` must be `http(s)` on `127.0.0.1`, `localhost` or `[::1]` (else `E_SCHEMA`); a URL that doesn't load is `E_NOT_FOUND`. The result is an MCP `image` block (`image/png`), then the text block; `structuredContent` is `{ width, height }`, the PNG's size in pixels.
+- **Browser:** `check` (browser rules) and `screenshot` use `playwright-core` with the system Chrome or Chromium, else Playwright's headless shell (or Chromium) for the pinned `playwright-core`. The headless shell is installed only by `kostprobe doctor`, never lazily in a tool call. If no browser is found: `E_BROWSER`.
 
 `check` rules in v1:
 - `off-token` (warn): an arbitrary value such as `p-[13px]`, or a colour outside the theme. The static check flags arbitrary values in `class` attributes only; the theme-colour check needs the compiled theme and comes with the browser rules.
@@ -302,7 +303,7 @@ Tool behaviour:
 | `kostprobe init [--lean] [--yes]` | Create `kostprobe/`, detect Tailwind and fonts, write the skill (to `.agents/skills/`, and to `.claude/skills/` unless the Claude Code plugin is installed), the AGENTS.md section and (with `--lean`) `.gitignore` lines, after showing a diff and asking; print MCP config snippets. See the notes below |
 | `kostprobe open [roundId]` | Open the UI |
 | `kostprobe connect cloudflare\|vercel` | Store the token in the keychain and provision the Worker and D1 |
-| `kostprobe doctor` | Check Node, Tailwind detection, daemon, lockfile, Chrome, keychain and share adapter; install the headless shell if Chrome is missing |
+| `kostprobe doctor` | Check Node, Tailwind detection, daemon, lockfile, browser (the path found, or ✗), keychain and share adapter; install the headless shell if no browser is found |
 | `kostprobe migrate` | Upgrade on-disk files to the current `schemaVersion` |
 
 `kostprobe init` details:

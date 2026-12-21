@@ -1,4 +1,5 @@
 import { stat } from "node:fs/promises";
+import { findBrowser, installHeadlessShell } from "./browser.ts";
 import { KpError } from "./errors.ts";
 import { lockfilePath, probe, readLockfile } from "./shim/daemon-client.ts";
 import { detectTailwind } from "./tailwind/detect.ts";
@@ -15,7 +16,31 @@ export function nodeOk(version: string): boolean {
   return major > 22 || (major === 22 && minor >= 12);
 }
 
-async function checks(root: string, home: string, nodeVersion: string): Promise<Check[]> {
+/** How `doctor` finds and installs a browser; tests replace both. */
+export interface BrowserDeps {
+  find: () => Promise<string | undefined>;
+  install: () => Promise<number>;
+}
+
+/** A system Chrome, else Playwright's headless shell, which only `doctor` installs (spec §3). */
+async function browserCheck(deps: BrowserDeps): Promise<Check> {
+  let found = await deps.find();
+  if (!found && (await deps.install()) === 0) found = await deps.find();
+  return found
+    ? { ok: true, line: `browser ${found}` }
+    : {
+        ok: false,
+        line: "no Chrome, Chromium or headless shell found (screenshot gives E_BROWSER)",
+        hint: "Install Chrome, or run `kostprobe doctor` again once you are online.",
+      };
+}
+
+async function checks(
+  root: string,
+  home: string,
+  nodeVersion: string,
+  browser: BrowserDeps,
+): Promise<Check[]> {
   const out: Check[] = [
     nodeOk(nodeVersion)
       ? { ok: true, line: `Node ${nodeVersion}` }
@@ -57,6 +82,7 @@ async function checks(root: string, home: string, nodeVersion: string): Promise<
         : { ok: true, line: "lockfile mode 600" },
     );
   }
+  out.push(await browserCheck(browser));
   return out;
 }
 
@@ -66,8 +92,9 @@ export async function doctor(
   home: string,
   out: (s: string) => void,
   nodeVersion = process.versions.node,
+  browser: BrowserDeps = { find: () => findBrowser(), install: installHeadlessShell },
 ): Promise<number> {
-  const results = await checks(root, home, nodeVersion);
+  const results = await checks(root, home, nodeVersion, browser);
   for (const c of results) out(`${c.ok ? "✓" : "✗"} ${c.line}\n${c.hint ? `  ${c.hint}\n` : ""}`);
   return results.every((c) => c.ok) ? 0 : 1;
 }

@@ -13,7 +13,7 @@ Commands:
   init [--lean] [--yes]
                   set up kostprobe/ in this project (--lean: gitignore history blobs,
                   --yes: apply the AGENTS.md change without asking)
-  doctor          check Node, Tailwind and the daemon
+  doctor          check Node, Tailwind, the daemon and the browser
   open [--print]  start the daemon if needed and open the review UI (--print: only print the URL)
   --version       print the version
 `;

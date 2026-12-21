@@ -46,6 +46,7 @@ const SUMMARIES: Partial<Record<ToolName, (r: Record<string, unknown>) => string
       ? "Still pending: call await_feedback again."
       : `Round ${String(r.status)}.`,
   twin_write: (r) => `Twin at version ${String(r.version)}.`,
+  screenshot: (r) => `Screenshot, ${String(r.width)}×${String(r.height)} px PNG.`,
 };
 
 function errorResult(e: { code: string; message: string; hint: string }): CallToolResult {
@@ -77,8 +78,8 @@ export interface ShimOptions {
   cwd: string;
 }
 
-/** Tools whose schema is fixed but whose daemon handler lands later (plan.md P3-3, P3-4, P4). */
-const PLANNED: ReadonlySet<ToolName> = new Set(["check", "screenshot", "share_round"]);
+/** Tools whose schema is fixed but whose daemon handler lands later (plan.md P3-3, P4). */
+const PLANNED: ReadonlySet<ToolName> = new Set(["check", "share_round"]);
 /** The tools the shim lists: every tool in `schema/tools.ts` that the daemon implements. */
 export const LISTED = (Object.keys(tools) as ToolName[]).filter((n) => !PLANNED.has(n));
 
@@ -100,9 +101,13 @@ export function createShim(opts: ShimOptions): McpServer {
         try {
           const reply = await opts.forward(name, args, root);
           if (!reply.ok) return errorResult(reply.error);
-          const r = reply.result as Record<string, unknown>;
+          // `screenshot` sends its PNG as base64 `png`; MCP carries it as image content (spec §3).
+          const { png, ...r } = reply.result as Record<string, unknown>;
           return {
             content: [
+              ...(typeof png === "string"
+                ? [{ type: "image" as const, data: png, mimeType: "image/png" }]
+                : []),
               {
                 type: "text",
                 text: `${SUMMARIES[name]?.(r) ?? `${name} done.`}\n${JSON.stringify(r)}`,

@@ -4,6 +4,7 @@ import { tools } from "../schema/tools.ts";
 import { checkTwinPath } from "./files.ts";
 import { findProject } from "./project.ts";
 import { createRounds } from "./rounds.ts";
+import { createScreenshot } from "./screenshot.ts";
 import { type Daemon, type DaemonOptions, startDaemon, type ToolHandler } from "./server.ts";
 import { createTaste } from "./taste.ts";
 import { twinRead, twinWrite } from "./twin.ts";
@@ -30,12 +31,17 @@ export function assertPaths(v: unknown): void {
 
 /** Start the daemon with every implemented tool wired up. */
 export async function startApp(
-  opts: Omit<DaemonOptions, "handlers" | "api" | "openRounds">,
+  opts: Omit<DaemonOptions, "handlers" | "api" | "openRounds"> & {
+    /** Finds the browser for `screenshot`; tests pass one that finds none. */
+    browser?: () => Promise<string | undefined>;
+  },
 ): Promise<Daemon> {
+  const { browser, ...daemonOpts } = opts;
   let daemon: Daemon | undefined;
   // Requests only arrive once startDaemon has returned, so `daemon` is set by then.
   const rounds = createRounds(() => daemon as Daemon);
   const taste = createTaste(() => daemon as Daemon);
+  const screenshot = createScreenshot(() => daemon as Daemon, browser);
   function tool<T extends ToolName>(name: T, impl: Impl<T>): ToolHandler {
     return async (args, projectRoot) => {
       assertPaths(args);
@@ -49,7 +55,7 @@ export async function startApp(
     };
   }
   daemon = await startDaemon({
-    ...opts,
+    ...daemonOpts,
     handlers: {
       twin_read: tool("twin_read", twinRead),
       twin_write: tool("twin_write", twinWrite),
@@ -61,6 +67,7 @@ export async function startApp(
       merge_round: tool("merge_round", rounds.tools.merge_round),
       get_taste: tool("get_taste", taste.tools.get_taste),
       propose_rules: tool("propose_rules", taste.tools.propose_rules),
+      screenshot: tool("screenshot", screenshot),
     },
     api: async (req) => (await rounds.api(req)) ?? taste.api(req),
     openRounds: rounds.openRounds,

@@ -4,7 +4,7 @@
 
 A local-first MCP server and web UI for coding agents. Before the agent writes production code, you pick between clickable prototypes of your app. Your taste is remembered in git, so you decide each thing only once.
 
-Early (0.x): twin, rounds, merge and taste memory work; `check`, `screenshot` and sharing are not built yet.
+Early (0.x): twin, rounds, merge, taste memory and `screenshot` work; `check` and sharing are not built yet.
 
 ## Start
 

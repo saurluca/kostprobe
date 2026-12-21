@@ -58,14 +58,15 @@
     },
     "packages/kostprobe": {
       "name": "kostprobe",
-      "version": "0.0.0",
+      "version": "0.1.2",
       "bin": {
-        "kostprobe": "./dist/cli.js",
+        "kostprobe": "dist/cli.js",
       },
       "dependencies": {
         "@modelcontextprotocol/server": "2.6.0",
         "alpinejs": "3.17.6",
         "parse5": "8.1.1",
+        "playwright-core": "1.66.1",
         "zod": "4.6.7",
       },
       "devDependencies": {
