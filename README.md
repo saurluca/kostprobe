@@ -4,9 +4,17 @@
 
 A local-first MCP server and web UI for coding agents. Before the agent writes production code, you pick between clickable prototypes. Your taste is remembered in git, so you decide each thing only once.
 
-Status: Phases 1–2 work (twin, rounds, merge, taste memory). Not on npm yet; run it from source.
+Status: 0.x. Phases 1–2 work (twin, rounds, merge, taste memory).
 
-## Try it (from source)
+## Start
+
+```sh
+cd your-app
+npx kostprobe init        # or: bunx kostprobe init
+claude mcp add kostprobe -- npx -y kostprobe mcp   # init prints this, plus Codex and Cursor variants
+```
+
+## Run from source
 
 ```sh
 git clone https://github.com/saurluca/kostprobe && cd kostprobe

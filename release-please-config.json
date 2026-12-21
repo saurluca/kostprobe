@@ -6,7 +6,6 @@
   "packages": {
     "packages/kostprobe": {
       "package-name": "kostprobe",
-      "release-as": "0.1.0",
       "changelog-path": "CHANGELOG.md"
     }
   }

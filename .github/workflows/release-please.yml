@@ -1,20 +1,57 @@
 name: release-please
 
-# Opens and updates the release PR. Publishing to npm is added in P5-4.
+# Opens and updates the release PR. When a release is cut, publishes it to npm with trusted
+# publishing (OIDC, no token). Publishing runs only once the repo variable NPM_PUBLISH is "true";
+# see RELEASING.md for the one-time setup.
 on:
   push:
     branches: [main]
+  workflow_dispatch: # Publish the current version by hand, e.g. after a failed run.
 
 permissions: {}
 
 jobs:
   release-please:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
+    outputs:
+      release_created: ${{ steps.rp.outputs['packages/kostprobe--release_created'] }}
     steps:
-      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+      - id: rp
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  publish:
+    needs: release-please
+    if: >-
+      always() && vars.NPM_PUBLISH == 'true' &&
+      (github.event_name == 'workflow_dispatch' || needs.release-please.outputs.release_created == 'true')
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: bun install --frozen-lockfile
+      - name: Publish unless this version is already on npm
+        working-directory: packages/kostprobe
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if npm view "kostprobe@$version" version >/dev/null 2>&1; then
+            echo "kostprobe@$version is already on npm"
+          else
+            npm publish --provenance --access public
+          fi

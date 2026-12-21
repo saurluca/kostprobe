@@ -3,6 +3,17 @@
   "version": "0.1.0",
   "description": "Show coding-agent prototypes to a human, learn their taste.",
   "license": "MIT",
+  "keywords": [
+    "mcp",
+    "claude-code",
+    "codex",
+    "cursor",
+    "tailwind",
+    "prototyping",
+    "design"
+  ],
+  "homepage": "https://github.com/saurluca/kostprobe#readme",
+  "bugs": "https://github.com/saurluca/kostprobe/issues",
   "type": "module",
   "repository": {
     "type": "git",
@@ -21,6 +32,7 @@
   ],
   "scripts": {
     "build": "tsdown",
+    "prepublishOnly": "bun run --cwd ../.. build && bun run pack:check",
     "pack:check": "publint && node -e \"require('node:fs').accessSync('dist/ui/index.html')\""
   },
   "devDependencies": {
