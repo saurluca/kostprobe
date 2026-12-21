@@ -16,14 +16,18 @@ import { checkItems, Question, Round, RuleView } from "./files.ts";
 const projectRoot = z.string().min(1).optional();
 const input = <T extends z.ZodRawShape>(shape: T) => z.strictObject({ ...shape, projectRoot });
 
+// A plain pattern, not z.base64(): its JSON Schema `format: "base64"` makes MCP clients (Claude
+// Code's Ajv) warn on every start.
+const base64 = z
+  .string()
+  .regex(/^(?:[0-9a-zA-Z+/]{4})*(?:[0-9a-zA-Z+/]{2}==|[0-9a-zA-Z+/]{3}=)?$/, "must be base64");
+
 export const TwinFile = z.union([
   z.strictObject({ path: twinPath, html: z.string() }),
-  z
-    .strictObject({ path: twinPath, base64: z.base64() })
-    .refine((f) => f.path.startsWith("assets/"), {
-      path: ["path"],
-      message: "base64 files must be under assets/",
-    }),
+  z.strictObject({ path: twinPath, base64 }).refine((f) => f.path.startsWith("assets/"), {
+    path: ["path"],
+    message: "base64 files must be under assets/",
+  }),
 ]);
 export type TwinFile = z.infer<typeof TwinFile>;
 

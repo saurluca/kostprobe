@@ -28,6 +28,8 @@ describe("MCP shim", () => {
       inputSchema,
       outputSchema,
     }));
+    // MCP clients validate with Ajv, which warns on formats it doesn't know.
+    expect(JSON.stringify(contract)).not.toMatch(/"format":"(?!uri|date-time|email|uuid)/);
     await expect(`${JSON.stringify(contract, null, 2)}\n`).toMatchFileSnapshot(
       "../../../contracts/tools.json",
     );
