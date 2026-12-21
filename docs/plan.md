@@ -1,6 +1,6 @@
 # Kostprobe — build plan
 
-Status: Phases 1–2 and P5-4 done; `kostprobe` 0.1.x is on npm (21 Dec 2026). Contract: [spec.md](spec.md). Why: [architecture.md](architecture.md). How: [engineering.md](engineering.md). Rules for agents: [../AGENTS.md](../AGENTS.md).
+Status: Phases 1–2, P3-4, P4-1..3 and P5-4 done (P4 gate needs a real Cloudflare run); `kostprobe` 0.1.x is on npm (21 Dec 2026). Contract: [spec.md](spec.md). Why: [architecture.md](architecture.md). How: [engineering.md](engineering.md). Rules for agents: [../AGENTS.md](../AGENTS.md).
 
 Each ticket is one PR, under ~400 changed lines. It starts with a failing test and ends when its **Done when** holds and `bun run check:full` passes. Tick the box in this file in the same PR. Each phase ends with a **gate**: the maintainer uses the result on a real project before the next phase starts.
 
@@ -123,7 +123,7 @@ The core value.
   - **Done when:** an E2E changes `p-4` to `p-6` and edits a word, and the branch file diff shows exactly those tokens.
 - [ ] **P3-3 `check`.** Every rule in spec §3, axe-core contrast through playwright-core, and the near-duplicate heuristic.
   - **Done when:** each rule has a fixture that triggers it and one that passes.
-- [ ] **P3-4 `screenshot`.** playwright-core with the system Chrome or the headless shell (installed only by `doctor`), `E_BROWSER` if neither, viewport from config.
+- [x] **P3-4 `screenshot`.** playwright-core with the system Chrome or the headless shell (installed only by `doctor`), `E_BROWSER` if neither, viewport from config.
   - **Done when:** an integration test screenshots a twin screen and a `127.0.0.1` URL, a missing browser gives `E_BROWSER`, and `doctor` reports whether Chrome was found.
 - [ ] **P3-5 UI restyle** based on `docs/prototype/NOTES.md` from Phase 0. Visual snapshots on Linux.
   - **Done when:** the visual snapshots are committed and the E2Es still pass.
@@ -132,13 +132,13 @@ The core value.
 
 ## Phase 4 — Share and vote (about 1 week)
 
-- [ ] **P4-1 Worker.**
+- [x] **P4-1 Worker.**
   - Vote page under `/s/<token>/`, prototypes on a separate origin with the CSP sandbox, `POST /vote`, `GET /api/votes` with the owner secret, share metadata and expiry in D1 (410), rate limits, D1 migrations.
   - **Done when:** `@cloudflare/vitest-plugin` tests cover serving, voting, expiry and the rate limit.
-- [ ] **P4-2 `kostprobe connect cloudflare`.**
+- [x] **P4-2 `kostprobe connect cloudflare`.**
   - Token stored in the keychain (with a file fallback), and the Worker and D1 database provisioned once.
   - **Done when:** tests with a mocked Cloudflare API (MSW) cover first-time setup, re-running it (idempotent), and a bad token.
-- [ ] **P4-3 `share_round`.**
+- [x] **P4-3 `share_round`.**
   - Static snapshot with precompiled CSS, upload with hash dedupe; each upload re-includes all live shares and drops expired ones.
   - While a shared round is open the daemon polls `/api/votes` every 30 s and appends `vote` events (deduped by `voteId`); they appear in the UI and in `await_feedback` as `guestVotes`.
   - **Done when:** an E2E against a local Miniflare runs share → vote as a guest → the vote appears in the owner UI.
