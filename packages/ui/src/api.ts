@@ -1,7 +1,7 @@
 // The UI ↔ daemon contract (spec §4). Every response shape the UI relies on lives in this file.
 import type { Config, EventBody, Round, RuleView } from "../../kostprobe/src/schema/files.ts";
 import type { RulePatch } from "../../kostprobe/src/schema/http.ts";
-import type { Summary } from "../../kostprobe/src/schema/tools.ts";
+import type { Result, Summary } from "../../kostprobe/src/schema/tools.ts";
 
 export type { EventBody, Round, RulePatch, RuleView };
 
@@ -17,6 +17,8 @@ export type RoundList = { rounds: InboxRound[] };
 export type RoundDetail = {
   round: Round;
   summary: Summary;
+  /** Votes from the share link (spec §7), oldest first. */
+  guestVotes: Result["guestVotes"];
   project: string;
   viewport: Config["viewport"];
   locale?: string;

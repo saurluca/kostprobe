@@ -1,0 +1,1 @@
+window.alpine = 1;

@@ -13,5 +13,7 @@ export default defineConfig({
     { from: "../../skills/kostprobe/SKILL.md", to: "dist/skills/kostprobe" },
     // The review UI is built by packages/ui first (root `bun run build`); serveUi reads dist/ui.
     { from: "../ui/dist", to: "dist", rename: "ui" },
+    // The share Worker, bundled by packages/worker first; connect and share_round upload it.
+    { from: "../worker/dist/worker.js", to: "dist/worker" },
   ],
 });

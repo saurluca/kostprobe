@@ -18,8 +18,13 @@ const detail: RoundDetail = {
       { id: "b", label: "List", bet: "A list scans faster", files: {}, entry: "settings" },
     ],
     recommended: "a",
+    share: { url: "https://kp.example.workers.dev/s/0123/", expiresAt: "2026-12-23T10:00:00.000Z" },
   },
   summary: { votes: {}, reasons: [], answers: {} },
+  guestVotes: [
+    { name: "Ada", itemId: "b", comment: "Cleaner" },
+    { name: "Bob", itemId: "b" },
+  ],
   project: "demo",
   viewport: { width: 390, height: 844 },
   prototypes: { current: "/p/current", a: "/p/a", b: "/p/b" },
@@ -76,6 +81,15 @@ describe("round view", () => {
       expect(f.getAttribute("sandbox")).toBe("allow-scripts");
       expect(f.style.width).toBe("390px");
     }
+  });
+
+  it("shows the share link and guest votes under their option", () => {
+    const link = root.querySelector<HTMLAnchorElement>(`a[href="${detail.round.share?.url}"]`);
+    expect(link?.rel).toBe("noreferrer");
+    const list = root.querySelector('ul[aria-label="Guest votes for List"]');
+    expect(list?.textContent).toBe("Ada: CleanerBob");
+    expect(columns()[2]?.textContent).toContain("2 guest votes");
+    expect(root.querySelector('ul[aria-label="Guest votes for Cards"]')).toBeNull();
   });
 
   it("works by keyboard: focus, pick, note, chips, submit", async () => {

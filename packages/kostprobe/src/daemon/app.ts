@@ -6,6 +6,7 @@ import { findProject } from "./project.ts";
 import { createRounds } from "./rounds.ts";
 import { createScreenshot } from "./screenshot.ts";
 import { type Daemon, type DaemonOptions, startDaemon, type ToolHandler } from "./server.ts";
+import { createShares, type ShareOptions } from "./share.ts";
 import { createTaste } from "./taste.ts";
 import { twinRead, twinWrite } from "./twin.ts";
 
@@ -34,14 +35,23 @@ export async function startApp(
   opts: Omit<DaemonOptions, "handlers" | "api" | "openRounds"> & {
     /** Finds the browser for `screenshot`; tests pass one that finds none. */
     browser?: () => Promise<string | undefined>;
+    /** Overrides for `share_round` and the vote poll; tests point them at fakes. */
+    share?: Pick<ShareOptions, "keychain" | "script" | "apiBase" | "fetch" | "pollMs">;
   },
 ): Promise<Daemon> {
-  const { browser, ...daemonOpts } = opts;
+  const { browser, share, ...daemonOpts } = opts;
   let daemon: Daemon | undefined;
   // Requests only arrive once startDaemon has returned, so `daemon` is set by then.
   const rounds = createRounds(() => daemon as Daemon);
   const taste = createTaste(() => daemon as Daemon);
   const screenshot = createScreenshot(() => daemon as Daemon, browser);
+  const shares = createShares({
+    ...share,
+    home: opts.home,
+    css: (root, html) => (daemon as Daemon).css(root, html),
+    addVotes: rounds.addVotes,
+    setShare: rounds.setShare,
+  });
   function tool<T extends ToolName>(name: T, impl: Impl<T>): ToolHandler {
     return async (args, projectRoot) => {
       assertPaths(args);
@@ -68,9 +78,12 @@ export async function startApp(
       get_taste: tool("get_taste", taste.tools.get_taste),
       propose_rules: tool("propose_rules", taste.tools.propose_rules),
       screenshot: tool("screenshot", screenshot),
+      share_round: tool("share_round", shares.tools.share_round),
     },
     api: async (req) => (await rounds.api(req)) ?? taste.api(req),
     openRounds: rounds.openRounds,
   });
+  const stopPolling = shares.start();
+  void daemon.closed.then(stopPolling);
   return daemon;
 }

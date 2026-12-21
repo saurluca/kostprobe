@@ -63,6 +63,7 @@ test.beforeAll(async () => {
           return json(200, {
             round,
             summary: { votes: {}, reasons: [], answers: {} },
+            guestVotes: [],
             project: "demo-app",
             viewport: { width: 390, height: 844 },
             prototypes: { current: `${proto}/p/current`, a: `${proto}/p/a`, b: `${proto}/p/b` },

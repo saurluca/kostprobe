@@ -9,6 +9,10 @@
       "entry": ["src/main.tsx"],
       "project": ["src/**/*.{ts,tsx,css}", "test/**/*.{ts,tsx}"],
       "ignoreDependencies": ["jsdom"]
+    },
+    "packages/worker": {
+      "entry": ["src/index.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"]
     }
   },
   "ignoreExportsUsedInFile": true,

@@ -4,6 +4,7 @@ import { SCHEMA_VERSION } from "../schema/common.ts";
 import {
   Config,
   FeedbackEvent,
+  LocalShare,
   Lockfile,
   Round,
   RulesFile,
@@ -21,6 +22,7 @@ export const formats = {
   rules: RulesFile,
   lockfile: Lockfile,
   share: ShareFile,
+  localShare: LocalShare,
 } as const satisfies Record<string, z.ZodType>;
 export type Format = keyof typeof formats;
 
@@ -38,6 +40,7 @@ export const steps: Record<Format, Record<number, Step>> = {
   rules: {},
   lockfile: {},
   share: {},
+  localShare: {},
 };
 
 /** Upgrade raw data to the current schemaVersion, then validate it. */

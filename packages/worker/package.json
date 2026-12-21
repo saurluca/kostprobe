@@ -1,0 +1,14 @@
+{
+  "name": "@kostprobe/worker",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker for kostprobe share links (spec \u00a77). Bundled into the kostprobe package at build time.",
+  "scripts": {
+    "build": "bun build src/index.ts --target browser --format esm --outfile dist/worker.js"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.13.0",
+    "@cloudflare/workers-types": "5.20261217.1",
+    "miniflare": "5.20261216.0"
+  }
+}

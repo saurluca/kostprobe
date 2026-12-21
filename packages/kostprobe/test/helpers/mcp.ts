@@ -17,6 +17,8 @@ export const CONFIG = {
 export interface Harness {
   client: Client;
   daemon: Daemon;
+  /** The daemon's KOSTPROBE_HOME (temp). */
+  home: string;
   /** A project with kostprobe/config.json; the shim's cwd. */
   root: string;
   put: (rel: string, body: string) => Promise<void>;
@@ -26,7 +28,7 @@ export interface Harness {
 
 /** A real daemon (temp home, port 0) behind the shim, talking MCP over an in-memory pair. */
 export async function harness(
-  opts: { config?: boolean; browser?: () => Promise<string | undefined> } = {},
+  opts: Pick<Parameters<typeof startApp>[0], "browser" | "share"> & { config?: boolean } = {},
 ): Promise<Harness> {
   const root = await mkdtemp(join(tmpdir(), "kp-proj-"));
   const put = async (rel: string, body: string) => {
@@ -34,10 +36,12 @@ export async function harness(
     await writeFile(join(root, rel), body);
   };
   if (opts.config !== false) await put("kostprobe/config.json", JSON.stringify(CONFIG));
+  const home = await mkdtemp(join(tmpdir(), "kp-home-"));
   const daemon = await startApp({
-    home: await mkdtemp(join(tmpdir(), "kp-home-")),
+    home,
     version: "1.0.0",
     ...(opts.browser && { browser: opts.browser }),
+    ...(opts.share && { share: opts.share }),
   });
   const server = createShim({
     version: "1.0.0",
@@ -50,6 +54,7 @@ export async function harness(
   return {
     client,
     daemon,
+    home,
     root,
     put,
     call: (name, args = {}) => client.callTool({ name, arguments: args }),

@@ -98,22 +98,43 @@ export function summarize(events: readonly FeedbackEvent[]): Summary {
   };
 }
 
+/** Votes from share links, oldest first (deduped when they are appended). */
+function guestVotesOf(events: readonly FeedbackEvent[]): Result["guestVotes"] {
+  return events.flatMap((e) =>
+    e.type === "vote" && e.reviewer.kind === "guest"
+      ? [
+          {
+            name: e.reviewer.name,
+            itemId: e.itemId,
+            ...(e.comment !== undefined && { comment: e.comment }),
+          },
+        ]
+      : [],
+  );
+}
+
 /** The decision, once submitted. Tweaks stay empty until the tweak panel (P3-2). */
 function resultOf(events: readonly FeedbackEvent[]): Result | undefined {
   const summary = summarize(events);
   let direction: Result["direction"] | undefined;
-  const guestVotes: Result["guestVotes"] = [];
-  for (const e of events) {
-    if (e.type === "submit") direction = e.direction;
-    if (e.type === "vote" && e.reviewer.kind === "guest")
-      guestVotes.push({
-        name: e.reviewer.name,
-        itemId: e.itemId,
-        ...(e.comment !== undefined && { comment: e.comment }),
-      });
-  }
+  for (const e of events) if (e.type === "submit") direction = e.direction;
   if (direction === undefined || summary.picked === undefined) return undefined;
-  return { ...summary, direction, winner: summary.picked, tweaks: [], guestVotes };
+  return {
+    ...summary,
+    direction,
+    winner: summary.picked,
+    tweaks: [],
+    guestVotes: guestVotesOf(events),
+  };
+}
+
+/** A vote polled from the share Worker's `/api/votes` (spec §7). */
+export interface GuestVote {
+  voteId: string;
+  itemId: string;
+  name: string;
+  comment?: string | undefined;
+  at: string;
 }
 
 /** Owner events from the review UI must fit the round they're posted to. */
@@ -350,9 +371,50 @@ export function createRounds(daemon: () => Daemon) {
     });
   }
 
-  /** `{ round, summary, project, prototypes, viewport, locale? }` for the round view (spec §4). */
+  /**
+   * Append polled guest votes to an open round as `vote` events, skipping `voteId`s it already has
+   * and items it doesn't have. Returns how many were added.
+   */
+  function addVotes(root: string, id: string, votes: readonly GuestVote[]): Promise<number> {
+    return withLock(root, async () => {
+      const r = await loadRound(root, id);
+      if (r.status !== "open") return 0;
+      const events = await readEvents(root, id);
+      const seen = new Set(events.flatMap((e) => (e.type === "vote" ? [e.voteId] : [])));
+      const items = new Set(["current", ...r.items.map((i) => i.id)]);
+      let added = 0;
+      for (const v of votes) {
+        if (seen.has(v.voteId) || !items.has(v.itemId)) continue;
+        seen.add(v.voteId);
+        await appendJsonl(feedbackPath(root, id), {
+          schemaVersion: SCHEMA_VERSION,
+          at: v.at,
+          reviewer: { kind: "guest", name: v.name, via: "share" },
+          type: "vote",
+          voteId: v.voteId,
+          itemId: v.itemId,
+          ...(v.comment !== undefined && { comment: v.comment }),
+        });
+        added++;
+      }
+      if (added > 0) await announce(root, r);
+      return added;
+    });
+  }
+
+  /** Record a round's share link in `round.json`. */
+  function setShare(root: string, id: string, share: NonNullable<Round["share"]>): Promise<void> {
+    return withLock(root, async () => save(root, { ...(await loadRound(root, id)), share }));
+  }
+
+  /**
+   * `{ round, summary, guestVotes, project, prototypes, viewport, locale? }` for the round view
+   * (spec §4).
+   */
   async function view(projectId: string, root: string, id: string) {
-    const { round, summary } = await getRound(root, { roundId: id });
+    const round = await loadRound(root, id);
+    const events = await readEvents(root, id);
+    const summary = summarize(events);
     const url = (context: string, screen: string) =>
       daemon().prototypeUrl(projectId, context, screen);
     const entry = round.items.find((i) => i.id === round.recommended)?.entry ?? "";
@@ -362,6 +424,7 @@ export function createRounds(daemon: () => Daemon) {
     return {
       round,
       summary,
+      guestVotes: guestVotesOf(events),
       project: basename(root),
       prototypes,
       viewport,
@@ -418,6 +481,8 @@ export function createRounds(daemon: () => Daemon) {
       merge_round: mergeRound,
     },
     api,
+    addVotes,
+    setShare,
     openRounds: () => [...open.values()].reduce((n, s) => n + s.size, 0),
     /** Load a project's rounds into the open-round cache once (after a daemon restart). */
     async track(root: string): Promise<void> {

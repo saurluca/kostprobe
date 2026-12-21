@@ -9,7 +9,7 @@ import { branchDir } from "./rounds.ts";
 import { readLayered, twinDir } from "./twin.ts";
 
 export const ALPINE_PATH = "/_kp/alpine.js";
-const alpineFile = createRequire(import.meta.url).resolve("alpinejs/dist/cdn.min.js");
+export const alpineFile = createRequire(import.meta.url).resolve("alpinejs/dist/cdn.min.js");
 
 // Prototype JS may run, but can't reach the network or any origin's storage (engineering.md §6.5).
 const BASE_HEADERS = {
@@ -18,7 +18,7 @@ const BASE_HEADERS = {
   "cache-control": "no-store",
 };
 
-const TYPES: Record<string, string> = {
+export const CONTENT_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -75,7 +75,7 @@ export function protoHandler(deps: ProtoDeps) {
       return send(res, 403, "text/plain", "Forbidden");
     const path = new URL(req.url ?? "/", "http://x").pathname;
     if (path === ALPINE_PATH)
-      return send(res, 200, TYPES[".js"] as string, await readFile(alpineFile));
+      return send(res, 200, CONTENT_TYPES[".js"] as string, await readFile(alpineFile));
 
     const m = /^\/p\/([0-9a-f]{12})\/([^/]+)\/([\w-]{22})\/(.+)$/.exec(path);
     const [, projectId = "", context = "", key = "", rest = ""] = m ?? [];
@@ -93,7 +93,7 @@ export function protoHandler(deps: ProtoDeps) {
         return send(
           res,
           200,
-          TYPES[extname(rest).toLowerCase()] ?? "application/octet-stream",
+          CONTENT_TYPES[extname(rest).toLowerCase()] ?? "application/octet-stream",
           body,
         );
       }
@@ -102,7 +102,7 @@ export function protoHandler(deps: ProtoDeps) {
         decodeURIComponent(rest),
         { css: (h) => deps.css(root, h), alpineSrc: ALPINE_PATH },
       );
-      return send(res, 200, TYPES[".html"] as string, html);
+      return send(res, 200, CONTENT_TYPES[".html"] as string, html);
     } catch (e) {
       if (!(e instanceof KpError)) throw e;
       // Shown inside the review UI's frame, so say what's wrong and what to do.

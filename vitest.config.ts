@@ -28,6 +28,8 @@ export default defineConfig({
           environment: "jsdom",
         },
       },
+      // The share Worker runs in workerd; its config needs the Cloudflare plugin (packages/worker).
+      "packages/worker",
       {
         test: {
           name: "integration",

@@ -216,7 +216,13 @@ export const ShareFile = z.strictObject({
   adapter: z.literal("cloudflare"),
   accountId: z.string().min(1),
   workerName: z.string().min(1),
-  workerUrl: z.url({ protocol: /^https$/ }),
+  // https, or http on loopback for a local Worker (`wrangler dev`, Miniflare).
+  workerUrl: z
+    .url({ protocol: /^https?$/ })
+    .refine(
+      (u) => u.startsWith("https://") || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(u),
+      "https, or http on 127.0.0.1/localhost",
+    ),
   d1DatabaseId: z.string().min(1),
   ownerSecret: z.string().min(32),
   // Present only when the OS keychain was unavailable (file fallback).
@@ -224,3 +230,40 @@ export const ShareFile = z.strictObject({
   connectedAt: isoTime,
 });
 export type ShareFile = z.infer<typeof ShareFile>;
+
+/** What the vote page shows (spec §7). Mirrors the Worker's `Page`. */
+export const SharePage = z.strictObject({
+  title: z.string().min(1).max(80),
+  brief: z.string().min(1).max(400),
+  viewport: z.strictObject({
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+  }),
+  columns: z
+    .array(
+      z.strictObject({
+        id: pickTarget,
+        label: z.string().min(1).max(40),
+        bet: z.string().min(1).max(160),
+        entry: id,
+        recommended: z.boolean().optional(),
+      }),
+    )
+    .min(1)
+    .max(4),
+});
+export type SharePage = z.infer<typeof SharePage>;
+
+/**
+ * `~/.kostprobe/shares/<token>/meta.json`: one live share. Its rendered files sit next to it in
+ * `files/`, so every upload can re-include all live shares (spec §7 "Uploads").
+ */
+export const LocalShare = z.strictObject({
+  schemaVersion,
+  token: z.string().regex(/^[0-9a-f]{32}$/, "128-bit hex token"),
+  roundId,
+  projectRoot: z.string().min(1),
+  expiresAt: isoTime,
+  page: SharePage,
+});
+export type LocalShare = z.infer<typeof LocalShare>;

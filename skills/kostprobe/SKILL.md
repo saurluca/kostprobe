@@ -61,7 +61,8 @@ Twin paths are POSIX, relative to `kostprobe/twin/`, and start with `screens/`, 
    - **`rethink`:** go back to step 3 and diverge again, avoiding whatever was rejected.
 4. The `tweaks` are the human's precise values. They are already in the winner's branch files, so `merge_round` carries them into the twin; carry them exactly into the real code too.
 5. If `await_feedback` returns `cancelled`, stop and ask the human what they want instead.
-6. To go back to an earlier version (only when the human asks): `twin_read({ version })`, then `twin_write({ files, replace: true, note: "rollback to v<N>" })`. This adds a new version; history is never rewritten.
+6. **Share** only when the human asks to get others' votes, or can't open `127.0.0.1` (for example you run in a cloud container): `share_round({ roundId })` returns a public link that expires (default 72 h). Give it to the human. Guest votes arrive as `vote` events and in `result.guestVotes`; they advise, the human still decides. `E_NO_SHARE_ADAPTER` means the human must run `kostprobe connect cloudflare` once; don't retry until they have. The link is public: never share a round with secrets or personal data in it.
+7. To go back to an earlier version (only when the human asks): `twin_read({ version })`, then `twin_write({ files, replace: true, note: "rollback to v<N>" })`. This adds a new version; history is never rewritten.
 
 ## 5. Learn
 

@@ -64,7 +64,12 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     case "daemon": {
       // Lazy, so `mcp` and `open` start fast (engineering.md §2).
       const { startApp } = await import("./daemon/app.ts");
-      const d = await startApp({ home, version: VERSION });
+      const d = await startApp({
+        home,
+        version: VERSION,
+        // A local stand-in for the Cloudflare API (tests, `wrangler dev`); never needed in normal use.
+        share: { apiBase: process.env.KOSTPROBE_CLOUDFLARE_API || undefined },
+      });
       for (const sig of ["SIGINT", "SIGTERM"] as const) process.once(sig, () => void d.close());
       io.err(`kostprobe daemon ${VERSION} on ${daemonUrl(d.lock, "/")} (pid ${d.lock.pid})\n`);
       await d.closed;

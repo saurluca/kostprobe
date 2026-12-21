@@ -46,6 +46,7 @@ const SUMMARIES: Partial<Record<ToolName, (r: Record<string, unknown>) => string
       ? "Still pending: call await_feedback again."
       : `Round ${String(r.status)}.`,
   twin_write: (r) => `Twin at version ${String(r.version)}.`,
+  share_round: (r) => `Shared until ${String(r.expiresAt)}: ${String(r.url)}`,
   screenshot: (r) => `Screenshot, ${String(r.width)}×${String(r.height)} px PNG.`,
 };
 
@@ -78,8 +79,8 @@ export interface ShimOptions {
   cwd: string;
 }
 
-/** Tools whose schema is fixed but whose daemon handler lands later (plan.md P3-3, P4). */
-const PLANNED: ReadonlySet<ToolName> = new Set(["check", "share_round"]);
+/** Tools whose schema is fixed but whose daemon handler lands later (plan.md P3-3). */
+const PLANNED: ReadonlySet<ToolName> = new Set(["check"]);
 /** The tools the shim lists: every tool in `schema/tools.ts` that the daemon implements. */
 export const LISTED = (Object.keys(tools) as ToolName[]).filter((n) => !PLANNED.has(n));
 

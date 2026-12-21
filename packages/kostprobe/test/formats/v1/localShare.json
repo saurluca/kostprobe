@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "token": "0123456789abcdef0123456789abcdef",
+  "roundId": "r-20261220-k3f7qa",
+  "projectRoot": "/home/me/app",
+  "expiresAt": "2026-12-23T10:00:00.000Z",
+  "page": {
+    "title": "Settings screen layout",
+    "brief": "Which settings screen reads faster?",
+    "viewport": { "width": 390, "height": 844 },
+    "columns": [
+      { "id": "current", "label": "Current", "bet": "What you have now.", "entry": "settings" },
+      {
+        "id": "a",
+        "label": "Grouped",
+        "bet": "Groups scan faster",
+        "entry": "settings",
+        "recommended": true
+      }
+    ]
+  }
+}

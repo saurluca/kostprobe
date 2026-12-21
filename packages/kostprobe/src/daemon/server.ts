@@ -58,6 +58,8 @@ export interface Daemon {
   prototypeUrl: (projectId: string, context: string, screenId: string) => string;
   /** Registered projects, `projectId` → real root. */
   projects: ReadonlyMap<string, string>;
+  /** The project's Tailwind CSS for the given HTML (cached compiler per project). */
+  css: (projectRoot: string, html: readonly string[]) => Promise<string>;
 }
 
 const json = (res: ServerResponse, status: number, body: unknown): void => {
@@ -280,6 +282,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     closed,
     close,
     projects,
+    css,
     async registerProject(root) {
       const real = await realpath(root);
       const id = createHash("sha256").update(real).digest("hex").slice(0, 12);

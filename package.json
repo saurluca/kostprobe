@@ -14,9 +14,9 @@
     "lefthook"
   ],
   "scripts": {
-    "check": "biome check . && oxlint --type-aware && tsc -p tsconfig.json && tsc -p packages/ui/tsconfig.json && knip && vitest run --project unit --project ui",
+    "check": "biome check . && oxlint --type-aware && tsc -p tsconfig.json && tsc -p packages/ui/tsconfig.json && tsc -p packages/worker/tsconfig.json && knip && vitest run --project unit --project ui --project worker",
     "check:full": "bun run check && bun run build && vitest run --coverage && bun run --cwd packages/kostprobe pack:check",
-    "build": "bun run --cwd packages/ui build && bun run --cwd packages/kostprobe build",
+    "build": "bun run --cwd packages/ui build && bun run --cwd packages/worker build && bun run --cwd packages/kostprobe build",
     "test:e2e": "playwright test",
     "format": "biome check --write .",
     "contracts:update": "vitest run --project unit -u"

@@ -128,6 +128,20 @@ export function RoundView(props: { token: string; projectId: string; roundId: st
           </p>
           <h1 class="mt-1 text-2xl font-semibold text-blue-950">{round.title}</h1>
           <p class="mt-2 max-w-3xl text-stone-800">{round.brief}</p>
+          {round.share && (
+            <p class="mt-2 text-sm text-stone-700">
+              Shared:{" "}
+              <a
+                class="text-blue-900 underline"
+                href={round.share.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {round.share.url}
+              </a>{" "}
+              until {new Date(round.share.expiresAt).toLocaleString()}
+            </p>
+          )}
           {!open && (
             <p role="status" class="mt-3 font-medium">
               {done === "submitted"
@@ -149,6 +163,7 @@ export function RoundView(props: { token: string; projectId: string; roundId: st
           const item = round.items.find((x) => x.id === c);
           const r = reasons[c] ?? EMPTY;
           const picked = pick === c;
+          const guests = detail.guestVotes.filter((v) => v.itemId === c);
           const w = detail.viewport.width;
           const h = detail.viewport.height;
           return (
@@ -200,6 +215,22 @@ export function RoundView(props: { token: string; projectId: string; roundId: st
                   }}
                 />
               </div>
+              {guests.length > 0 && (
+                <div class="text-sm">
+                  <h3 class="font-medium">
+                    {guests.length} guest {guests.length === 1 ? "vote" : "votes"}
+                  </h3>
+                  <ul aria-label={`Guest votes for ${labelOf(c)}`} class="mt-1 flex flex-col gap-1">
+                    {guests.map((v, j) => (
+                      // Guests may share a name and vote twice; votes are append-only, so the position is stable.
+                      <li key={j}>
+                        <strong>{v.name}</strong>
+                        {v.comment && <span class="text-stone-700">: {v.comment}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {open && (
                 <>
                   <button

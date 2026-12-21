@@ -1707,5 +1707,49 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
     }
+  },
+  {
+    "name": "share_round",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "roundId": {
+          "type": "string",
+          "pattern": "^r-\\d{8}-[a-z2-7]{6}$"
+        },
+        "ttlHours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 720
+        },
+        "projectRoot": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "roundId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "expiresAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "expiresAt"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
   }
 ]
