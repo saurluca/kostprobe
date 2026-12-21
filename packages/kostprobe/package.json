@@ -24,7 +24,7 @@
     "node": ">=22.12"
   },
   "bin": {
-    "kostprobe": "./dist/cli.js"
+    "kostprobe": "dist/cli.js"
   },
   "files": [
     "dist",
