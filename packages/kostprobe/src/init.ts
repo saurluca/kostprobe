@@ -18,11 +18,12 @@ Treat the accepted taste rules in \`kostprobe/taste/taste.md\` as requirements.
 ${END}`;
 
 /**
- * The command that starts the MCP server: `npx -y kostprobe mcp` when run through npx, else this
- * CLI by absolute path (a local build or a global install), so the snippet never fetches a package
- * that may not be the one running now.
+ * The command that starts the MCP server: `npx -y kostprobe mcp` or `bunx kostprobe mcp` when run
+ * from that tool's temporary cache, else this CLI by absolute path (a local build or a global
+ * install).
  */
 export function mcpCommand(cliPath?: string): [string, ...string[]] {
+  if (cliPath && /[\\/]bunx-[^\\/]*[\\/]/.test(cliPath)) return ["bunx", "kostprobe", "mcp"];
   return !cliPath || /[\\/]_npx[\\/]/.test(cliPath)
     ? ["npx", "-y", "kostprobe", "mcp"]
     : ["node", cliPath, "mcp"];

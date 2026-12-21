@@ -138,6 +138,9 @@ describe("init", () => {
 describe("mcpCommand", () => {
   it("uses npx only when running from the npx cache", () => {
     expect(mcpCommand("/home/u/.npm/_npx/ab12/node_modules/kostprobe/dist/cli.js")[0]).toBe("npx");
+    expect(
+      mcpCommand("/tmp/bunx-1000-kostprobe@latest/node_modules/kostprobe/dist/cli.js"),
+    ).toEqual(["bunx", "kostprobe", "mcp"]);
     expect(mcpCommand("/src/kostprobe/dist/cli.js")).toEqual([
       "node",
       "/src/kostprobe/dist/cli.js",
