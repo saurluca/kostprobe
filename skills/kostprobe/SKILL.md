@@ -72,4 +72,4 @@ Twin paths are POSIX, relative to `kostprobe/twin/`, and start with `screens/`, 
 ## 6. Build the real thing
 
 - Treat the merged prototype as the spec. Implement it in the project's real stack, keeping class names where the stack uses Tailwind.
-- Then compare the real screen with the merged twin screen and fix visible differences before saying you're done.
+- Then compare the real screen with the merged twin screen: call `screenshot` with `{ target: { path: "screens/<id>.html" } }` and again with `{ target: { url: "http://127.0.0.1:<port>/<route>" } }` while the app runs locally, and fix visible differences before saying you're done. If it answers `E_BROWSER`, ask the human to run `kostprobe doctor`.

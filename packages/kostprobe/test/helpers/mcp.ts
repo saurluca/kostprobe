@@ -25,7 +25,9 @@ export interface Harness {
 }
 
 /** A real daemon (temp home, port 0) behind the shim, talking MCP over an in-memory pair. */
-export async function harness(opts: { config?: boolean } = {}): Promise<Harness> {
+export async function harness(
+  opts: { config?: boolean; browser?: () => Promise<string | undefined> } = {},
+): Promise<Harness> {
   const root = await mkdtemp(join(tmpdir(), "kp-proj-"));
   const put = async (rel: string, body: string) => {
     await mkdir(dirname(join(root, rel)), { recursive: true });
@@ -35,6 +37,7 @@ export async function harness(opts: { config?: boolean } = {}): Promise<Harness>
   const daemon = await startApp({
     home: await mkdtemp(join(tmpdir(), "kp-home-")),
     version: "1.0.0",
+    ...(opts.browser && { browser: opts.browser }),
   });
   const server = createShim({
     version: "1.0.0",

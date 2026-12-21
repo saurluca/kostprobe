@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { type Daemon, startDaemon } from "../src/daemon/server.ts";
-import { doctor, nodeOk } from "../src/doctor.ts";
+import { type BrowserDeps, doctor, nodeOk } from "../src/doctor.ts";
 import { lockfilePath } from "../src/shim/daemon-client.ts";
 
 const FIXTURE = join(import.meta.dirname, "../../../fixtures/tw4-latest");
@@ -14,7 +14,10 @@ afterEach(async () => {
   daemon = undefined;
 });
 
-async function runDoctor(root: string, home: string, node = "22.12.0") {
+// Never the real lookup: on a machine without Chrome it would download the headless shell.
+const CHROME: BrowserDeps = { find: async () => "/opt/chrome", install: async () => 1 };
+
+async function runDoctor(root: string, home: string, node = "22.12.0", browser = CHROME) {
   let out = "";
   const code = await doctor(
     root,
@@ -23,6 +26,7 @@ async function runDoctor(root: string, home: string, node = "22.12.0") {
       out += s;
     },
     node,
+    browser,
   );
   return { code, out };
 }
@@ -42,6 +46,31 @@ describe("doctor", () => {
     expect(r.out).toMatch(
       /✓ Node 22\.12\.0\n✓ tailwindcss 4\.\d+\.\d+, CSS entry src\/app\.css\n✓ daemon not running/,
     );
+    expect(r.out).toContain("✓ browser /opt/chrome\n");
+  });
+
+  it("installs the headless shell when no browser is found, and reports it", async () => {
+    const home = await mkdtemp(join(tmpdir(), "kp-doc-"));
+    let installed = false;
+    const r = await runDoctor(FIXTURE, home, "22.12.0", {
+      find: async () => (installed ? "/cache/chrome-headless-shell" : undefined),
+      install: async () => {
+        installed = true;
+        return 0;
+      },
+    });
+    expect(r.out).toContain("✓ browser /cache/chrome-headless-shell\n");
+    expect(r.code).toBe(0);
+  });
+
+  it("fails when no browser is found and the install fails", async () => {
+    const home = await mkdtemp(join(tmpdir(), "kp-doc-"));
+    const r = await runDoctor(FIXTURE, home, "22.12.0", {
+      find: async () => undefined,
+      install: async () => 1,
+    });
+    expect(r.out).toContain("✗ no Chrome, Chromium or headless shell found");
+    expect(r.code).toBe(1);
   });
 
   it("reports a running daemon and its lockfile mode", async () => {
