@@ -1,6 +1,6 @@
 # Releasing
 
-Releases are cut by [release-please](https://github.com/googleapis/release-please): conventional commits on `main` keep a release PR open; merging it tags `vX.Y.Z`, writes the CHANGELOG and creates the GitHub release. The `publish` job in `.github/workflows/release-please.yml` then publishes that version to npm with trusted publishing (no token, with provenance).
+Releases are cut by [release-please](https://github.com/googleapis/release-please): conventional commits on `main` keep a release PR open; merging it tags `vX.Y.Z`, writes the CHANGELOG and creates the GitHub release. The `publish` job in `.github/workflows/release-please.yml` then **stages** that version on npm with trusted publishing (no token, with provenance). It goes live only when a maintainer approves it with 2FA, so a compromised CI run can't ship on its own.
 
 ## One-time setup (maintainer)
 
@@ -15,11 +15,19 @@ Releases are cut by [release-please](https://github.com/googleapis/release-pleas
    ```
 3. **Trusted publisher:** npmjs.com → package `kostprobe` → Settings → Trusted publishing → GitHub Actions:
    owner `saurluca`, repository `kostprobe`, workflow `release-please.yml`, environment `npm`.
+   Leave "Allow npm publish" and "Allow npm dist-tag" **unchecked** (staged publishing only).
    Then set "Publishing access" to *require 2FA and disallow tokens*.
 4. **GitHub:** repo Settings → Environments → create `npm` (optionally limit it to `main`).
    Settings → Secrets and variables → Actions → Variables → add `NPM_PUBLISH` = `true`.
 
-From then on, merging a release PR publishes it. To publish the current version by hand (for example after a failed run), run the workflow from the Actions tab ("Run workflow"); it skips versions already on npm.
+From then on, merging a release PR stages it. Approve it (npm ≥ 12):
+
+```sh
+npm stage list kostprobe       # shows the staged version and its id
+npm stage approve <id>         # asks for 2FA; then it's live
+```
+
+Or approve it on npmjs.com. `npm stage reject <id>` drops a bad one. To publish the current version by hand (for example after a failed run), run the workflow from the Actions tab ("Run workflow"); it skips versions already on npm.
 
 ## Check a release
 

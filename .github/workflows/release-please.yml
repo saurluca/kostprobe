@@ -1,8 +1,8 @@
 name: release-please
 
-# Opens and updates the release PR. When a release is cut, publishes it to npm with trusted
-# publishing (OIDC, no token). Publishing runs only once the repo variable NPM_PUBLISH is "true";
-# see RELEASING.md for the one-time setup.
+# Opens and updates the release PR. When a release is cut, stages it on npm with trusted
+# publishing (OIDC, no token); a maintainer approves the stage with 2FA to make it live. Runs only
+# once the repo variable NPM_PUBLISH is "true"; see RELEASING.md.
 on:
   push:
     branches: [main]
@@ -45,13 +45,15 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@12.0.1 # zizmor: ignore[adhoc-packages] -- pinned; `npm stage` needs npm 12
       - run: bun install --frozen-lockfile
-      - name: Publish unless this version is already on npm
+      - name: Stage unless this version is already on npm
         working-directory: packages/kostprobe
         run: |
           version=$(node -p "require('./package.json').version")
           if npm view "kostprobe@$version" version >/dev/null 2>&1; then
             echo "kostprobe@$version is already on npm"
           else
-            npm publish --provenance --access public
+            npm stage publish --provenance --access public
+            echo "Staged. Approve it: npm stage list kostprobe, then npm stage approve <id>" >> "$GITHUB_STEP_SUMMARY"
           fi
