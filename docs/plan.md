@@ -1,6 +1,6 @@
 # Kostprobe — build plan
 
-Status: ready for handoff, 20 Dec 2026. Contract: [spec.md](spec.md). Why: [architecture.md](architecture.md). How: [engineering.md](engineering.md). Rules for agents: [../AGENTS.md](../AGENTS.md).
+Status: Phases 1–2 and P5-4 done; `kostprobe` 0.1.x is on npm (21 Dec 2026). Contract: [spec.md](spec.md). Why: [architecture.md](architecture.md). How: [engineering.md](engineering.md). Rules for agents: [../AGENTS.md](../AGENTS.md).
 
 Each ticket is one PR, under ~400 changed lines. It starts with a failing test and ends when its **Done when** holds and `bun run check:full` passes. Tick the box in this file in the same PR. Each phase ends with a **gate**: the maintainer uses the result on a real project before the next phase starts.
 
@@ -151,7 +151,8 @@ The core value.
 - [ ] **P5-1 README.** Pitch, demo GIF, a 60-second quickstart, how it works, what it is not, the security model, the Scorecard badge.
 - [ ] **P5-2 Claude Code plugin** (`.claude-plugin/marketplace.json` plus the plugin directory with the skill and `.mcp.json`) and setup docs for Codex and Cursor. Recheck the Cursor docs first; they now redirect to "Grok Build".
 - [ ] **P5-3 `doctor` complete,** with error-message review (every `hint` actionable).
-- [ ] **P5-4 Release pipeline.** release-please, publishing via trusted publishing, provenance. The maintainer does the first publish by hand.
+- [x] **P5-4 Release pipeline.** release-please, publishing via trusted publishing, provenance. The maintainer does the first publish by hand.
+  - Done 21 Dec 2026: 0.1.1 published by hand; from 0.1.2 CI **stages** each release (`npm stage publish`, provenance) and the maintainer approves it with 2FA. See [RELEASING.md](../RELEASING.md).
 - [ ] **P5-5 Examples:** `examples/plain-web` and `examples/react-native-nativewind`.
 
 **Gate:** someone new goes from zero to their first round in under 5 minutes, using only the README.
