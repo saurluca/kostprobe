@@ -1,6 +1,6 @@
 {
   "name": "kostprobe",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Show coding-agent prototypes to a human, learn their taste.",
   "license": "MIT",
   "keywords": [

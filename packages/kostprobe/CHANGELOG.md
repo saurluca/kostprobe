@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.0](https://github.com/saurluca/kostprobe/compare/v0.1.2...v0.2.0) (2026-12-22)
+
+
+### Features
+
+* **cli:** kostprobe connect cloudflare (P4-2) ([c3ab3de](https://github.com/saurluca/kostprobe/commit/c3ab3de79c767d57a8f154b5bc0e1a62940b637a))
+* **daemon:** screenshot tool with playwright-core (P3-4) ([cfe9d9c](https://github.com/saurluca/kostprobe/commit/cfe9d9ce80fb87605bcc8529530280ed0593dacb))
+* **share:** share Worker and share_round with guest vote polling (P4-1, P4-3) ([d8f18d9](https://github.com/saurluca/kostprobe/commit/d8f18d9a279d8dfb625766b2eccc74fb15650866))
+* tunnel mode for remote sessions (KOSTPROBE_TUNNEL=1) ([1c9c2b4](https://github.com/saurluca/kostprobe/commit/1c9c2b464a47ef8415349c92f4c670ef8ddc1847))
+
+
+### Bug Fixes
+
+* **screenshot:** give a cold browser start 25 s, keep the call under 45 s ([ab01a03](https://github.com/saurluca/kostprobe/commit/ab01a0392a68d40de5fedd19f2df883f7c283ef9))
+
 ## [0.1.2](https://github.com/saurluca/kostprobe/compare/v0.1.1...v0.1.2) (2026-12-21)
 
 
