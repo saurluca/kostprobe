@@ -8,6 +8,8 @@ Status: 0.x. Phases 1–2 work (twin, rounds, merge, taste memory).
 
 ## Start
 
+Using a coding agent? Give it this: *"Install kostprobe in this project, following https://raw.githubusercontent.com/saurluca/kostprobe/main/docs/install.md"*.
+
 ```sh
 cd your-app
 npx kostprobe init        # or: bunx kostprobe init
