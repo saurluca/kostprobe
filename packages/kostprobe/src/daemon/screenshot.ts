@@ -39,7 +39,7 @@ async function protoUrl(
         `target.path ${target.path} is not a screen.`,
         "Pass a screen path such as screens/home.html.",
       );
-    return daemon.prototypeUrl(projectId, "current", m[1] as string);
+    return daemon.prototypeUrl(projectId, "current", m[1] as string, true);
   }
   const round = await loadRound(root, target.roundId);
   const item = round.items.find((i) => i.id === target.itemId);
@@ -49,7 +49,7 @@ async function protoUrl(
       `Round ${round.id} has no item ${target.itemId}.`,
       `Use one of: ${round.items.map((i) => i.id).join(", ")}.`,
     );
-  return daemon.prototypeUrl(projectId, `${round.id}:${item.id}`, item.entry);
+  return daemon.prototypeUrl(projectId, `${round.id}:${item.id}`, item.entry, true);
 }
 
 /** A prototype answers `E_CODE: message\nhint` when it can't render (proto.ts). */

@@ -64,9 +64,12 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     case "daemon": {
       // Lazy, so `mcp` and `open` start fast (engineering.md §2).
       const { startApp } = await import("./daemon/app.ts");
+      const { tunnelOpener } = await import("./daemon/tunnel.ts");
       const d = await startApp({
         home,
         version: VERSION,
+        // Tunnel mode for remote sessions, where the owner can't reach this machine's 127.0.0.1.
+        ...(io.env.KOSTPROBE_TUNNEL === "1" && { tunnel: tunnelOpener(home) }),
         // A local stand-in for the Cloudflare API (tests, `wrangler dev`); never needed in normal use.
         share: { apiBase: process.env.KOSTPROBE_CLOUDFLARE_API || undefined },
       });

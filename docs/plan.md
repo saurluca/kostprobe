@@ -143,7 +143,7 @@ The core value.
   - While a shared round is open the daemon polls `/api/votes` every 30 s and appends `vote` events (deduped by `voteId`); they appear in the UI and in `await_feedback` as `guestVotes`.
   - **Done when:** an E2E against a local Miniflare runs share → vote as a guest → the vote appears in the owner UI.
 - [ ] **P4-4 Vercel adapter** (optional, can move to Later).
-- [ ] **P4-5 Tunnel mode (remote sessions).** When the agent runs in a cloud container, the owner can't reach `127.0.0.1` there. Tunnel mode puts the owner UI and the proto port behind two Cloudflare quick tunnels, so the round link works from the owner's own browser. Owner picks, tweaks and merges then work as they do locally.
+- [x] **P4-5 Tunnel mode (remote sessions).** When the agent runs in a cloud container, the owner can't reach `127.0.0.1` there. Tunnel mode puts the owner UI and the proto port behind two Cloudflare quick tunnels, so the round link works from the owner's own browser. Owner picks, tweaks and merges then work as they do locally.
   - **Gate 0 (feasibility, the maintainer runs it in a cloud session):** `cloudflared tunnel --url http://127.0.0.1:9` prints a `https://*.trycloudflare.com` URL, and that URL opens from a laptop. If egress is blocked, stop here and fall back to the owner link below.
   - **Opt-in:** `KOSTPROBE_TUNNEL=1`, set in the MCP config `env`. It is off by default, so local use never changes.
   - **Binary:** use `cloudflared` from PATH, otherwise download a pinned release into `<KOSTPROBE_HOME>/bin/` and check its SHA-256 (Linux and macOS, x64 and arm64). `doctor` reports it. Error `E_TUNNEL` with a hint.
@@ -157,6 +157,7 @@ The core value.
   - **Tests:** unit tests use a fake `cloudflared` script that prints a URL, hangs, or exits. Integration: the Host and Origin guards with a tunnel host set. E2E: a small local reverse proxy plays the tunnel (it rewrites Host and drops SSE), and the test runs a pick → `await_feedback` → merge through it.
   - **Docs:** SKILL and README get "Remote sessions (Claude Code cloud)": set `KOSTPROBE_TUNNEL=1`, then open the link that `start_round` returns.
   - **Fallback (separate ticket if Gate 0 fails):** an owner link through the Worker, where the share token plus an owner key lets the owner pick and leave notes, and the daemon applies them on its next poll.
+  - Done 22 Dec 2026: `src/daemon/tunnel.ts`, opt-in in `main.ts`, guards in `server.ts`/`proto.ts`, UI polling. Deviations from the plan: no lockfile change (the daemon keeps the URLs in memory, so contracts are unchanged). It waits 15 s after registration and then probes the URL, a fix for the NXDOMAIN caching found in live testing. Tests: `test/integration/tunnel.test.ts` (fake cloudflared and guards). Live check: `KOSTPROBE_TUNNEL=1 bunx playwright test --timeout 180000 e2e/phase1.spec.ts` passed through real tunnels. The remaining step is to run it from a real cloud session.
   - **Done when:** in a real Claude Code cloud session, `start_round` returns a `trycloudflare.com` link. The owner picks from a laptop browser, `await_feedback` returns the pick, and `merge_round` merges it. `check:full` and the E2E are green.
 
 **Gate:** a second person votes from their phone on a real share link.

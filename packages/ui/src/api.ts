@@ -121,15 +121,24 @@ export function parseSse(buf: string): { events: { event: string; data: string }
   return { events, rest };
 }
 
+const POLL_MS = 2000;
+
 /**
  * Read `/events` with `fetch()` streaming (EventSource can't send the bearer header) and call
  * `onEvent` per event. Reconnects with backoff (1 s doubling to 30 s) until `signal` aborts.
+ * Through a tunnel (not 127.0.0.1) it polls instead: quick tunnels don't stream responses.
  */
 export async function watchEvents(
   token: string,
   onEvent: (event: string, data: string) => void,
   signal: AbortSignal,
+  local = location.hostname === "127.0.0.1",
 ): Promise<void> {
+  if (!local) {
+    const timer = setInterval(() => onEvent("poll", ""), POLL_MS);
+    signal.addEventListener("abort", () => clearInterval(timer), { once: true });
+    return;
+  }
   let delay = 1000;
   while (!signal.aborted) {
     try {

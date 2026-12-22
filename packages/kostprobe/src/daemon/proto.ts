@@ -47,6 +47,8 @@ export interface ProtoDeps {
   projectRoot: (projectId: string) => string | undefined;
   /** The project's Tailwind CSS for the given HTML. */
   css: (projectRoot: string, html: readonly string[]) => Promise<string>;
+  /** The tunnel's host in tunnel mode (`abc.trycloudflare.com`), accepted besides 127.0.0.1. */
+  publicHost?: () => string | undefined;
 }
 
 const send = (res: ServerResponse, status: number, type: string, body: string | Buffer): void => {
@@ -71,8 +73,9 @@ function contextRoots(root: string, context: string): string[] | undefined {
 export function protoHandler(deps: ProtoDeps) {
   return async (req: IncomingMessage, res: ServerResponse, port: number): Promise<void> => {
     // DNS rebinding would otherwise let any website read prototypes (engineering.md §6.2).
-    if (req.headers.host !== `127.0.0.1:${port}` || req.method !== "GET")
-      return send(res, 403, "text/plain", "Forbidden");
+    const host = req.headers.host;
+    const known = host === `127.0.0.1:${port}` || (!!host && host === deps.publicHost?.());
+    if (!known || req.method !== "GET") return send(res, 403, "text/plain", "Forbidden");
     const path = new URL(req.url ?? "/", "http://x").pathname;
     if (path === ALPINE_PATH)
       return send(res, 200, CONTENT_TYPES[".js"] as string, await readFile(alpineFile));

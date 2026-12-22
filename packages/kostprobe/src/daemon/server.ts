@@ -14,6 +14,7 @@ import { loadAdapter } from "../tailwind/load.ts";
 import type { Tailwind } from "../tailwind/v4.ts";
 import { readJson, writeAtomic } from "./files.ts";
 import { protoHandler, viewKey } from "./proto.ts";
+import type { Tunnel } from "./tunnel.ts";
 import { serveUi } from "./ui.ts";
 
 const MAX_BODY_BYTES = 32 * 1024 * 1024; // Rounds carry base64 assets.
@@ -35,6 +36,11 @@ export interface DaemonOptions {
    * isn't one of its own. Throw a `KpError` to answer an error.
    */
   api?: (req: ApiRequest) => Promise<unknown>;
+  /**
+   * Tunnel mode: open a public tunnel to a local port (spec §4). The daemon opens one for the UI
+   * port and one for the prototype port after it has started, and closes them on exit.
+   */
+  tunnel?: (port: number) => Promise<Tunnel>;
 }
 
 export interface ApiRequest {
@@ -54,8 +60,16 @@ export interface Daemon {
   close: () => Promise<void>;
   /** Make a project's prototypes servable; returns its `projectId` (spec §4, in memory only). */
   registerProject: (root: string) => Promise<string>;
-  /** URL of a rendered screen on the prototype port. */
-  prototypeUrl: (projectId: string, context: string, screenId: string) => string;
+  /**
+   * Base URL the owner opens (`http://127.0.0.1:<port>`, or the tunnel in tunnel mode). Waits for
+   * the tunnel; throws `E_TUNNEL` if it failed.
+   */
+  publicUrl: () => Promise<string>;
+  /**
+   * URL of a rendered screen on the prototype port; through the tunnel once it is up, unless
+   * `local` (our own headless browser).
+   */
+  prototypeUrl: (projectId: string, context: string, screenId: string, local?: boolean) => string;
   /** Registered projects, `projectId` → real root. */
   projects: ReadonlyMap<string, string>;
   /** The project's Tailwind CSS for the given HTML (cached compiler per project). */
@@ -128,6 +142,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   let shutdownRequested = false;
   let port = 0;
   let protoPort = 0;
+  // Tunnel mode: public origins once both tunnels are up.
+  let pub: { ui: string; proto: string } | undefined;
+  const hostOf = (origin: string | undefined): string | undefined => origin && new URL(origin).host;
 
   const authorized = (req: IncomingMessage): boolean => {
     const got = Buffer.from(req.headers.authorization ?? "");
@@ -139,8 +156,10 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
     // DNS-rebinding and cross-site guards (engineering.md §6.2–3). No CORS headers, ever.
-    const origin = `http://127.0.0.1:${port}`;
-    if (req.headers.host !== `127.0.0.1:${port}`) return json(res, 403, { ok: false });
+    // Tunnel mode also accepts exactly the tunnel's host, with its own origin.
+    const local = `http://127.0.0.1:${port}`;
+    const origin = pub && req.headers.host === hostOf(pub.ui) ? pub.ui : local;
+    if (req.headers.host !== hostOf(origin)) return json(res, 403, { ok: false });
     if (req.headers.origin !== undefined && req.headers.origin !== origin)
       return json(res, 403, { ok: false });
 
@@ -192,7 +211,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       });
       if (reply !== undefined) return json(res, 200, reply);
     }
-    if (req.method === "GET" && (await serveUi(res, path, `http://127.0.0.1:${protoPort}`))) return;
+    const frames = [`http://127.0.0.1:${protoPort}`, ...(pub ? [pub.proto] : [])].join(" ");
+    if (req.method === "GET" && (await serveUi(res, path, frames))) return;
     return json(res, 404, { ok: false });
   }
 
@@ -228,7 +248,12 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     }
     return (await tw).compile(html);
   }
-  const handleProto = protoHandler({ secret: token, projectRoot: (id) => projects.get(id), css });
+  const handleProto = protoHandler({
+    secret: token,
+    projectRoot: (id) => projects.get(id),
+    css,
+    publicHost: () => hostOf(pub?.proto),
+  });
   const proto = createServer((req, res) => {
     handleProto(req, res, protoPort).catch((e: unknown) => {
       console.error(e);
@@ -250,6 +275,23 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
   };
   await writeAtomic(lockfilePath(opts.home), `${JSON.stringify(lock, null, 2)}\n`, 0o600);
 
+  // Started after the lockfile, so the shim isn't kept waiting; start_round waits instead.
+  const tunnels: Tunnel[] = [];
+  const tunnelUp = opts.tunnel
+    ? Promise.all([opts.tunnel(port), opts.tunnel(protoPort)]).then(
+        ([ui, pr]) => {
+          tunnels.push(ui, pr);
+          if (closing) for (const t of tunnels) t.close();
+          else pub = { ui: ui.url, proto: pr.url };
+        },
+        (e: unknown) => {
+          console.error(e);
+          throw e;
+        },
+      )
+    : Promise.resolve();
+  tunnelUp.catch(() => {}); // Reported to whoever calls publicUrl().
+
   const keepalive = setInterval(() => {
     for (const r of sse) r.write(": keepalive\n\n");
   }, SSE_KEEPALIVE_MS);
@@ -265,6 +307,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
     closing ??= (async () => {
       clearInterval(keepalive);
       clearInterval(exitCheck);
+      for (const t of tunnels) t.close();
       // Remove the lockfile only if it's still ours; a newer daemon may own it by now.
       if ((await readLockfile(opts.home))?.token === token)
         await rm(lockfilePath(opts.home), { force: true });
@@ -289,9 +332,14 @@ export async function startDaemon(opts: DaemonOptions): Promise<Daemon> {
       projects.set(id, real);
       return id;
     },
-    prototypeUrl(projectId, context, screenId) {
+    async publicUrl() {
+      await tunnelUp;
+      return pub?.ui ?? `http://127.0.0.1:${port}`;
+    },
+    prototypeUrl(projectId, context, screenId, local = false) {
       const key = viewKey(token, projectId, context);
-      return `http://127.0.0.1:${protoPort}/p/${projectId}/${context}/${key}/${screenId}`;
+      const base = (!local && pub?.proto) || `http://127.0.0.1:${protoPort}`;
+      return `${base}/p/${projectId}/${context}/${key}/${screenId}`;
     },
     broadcast(event, data) {
       const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;

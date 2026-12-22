@@ -261,9 +261,9 @@ export function createRounds(daemon: () => Daemon) {
       };
       await save(root, round);
       const projectId = await daemon().registerProject(root);
-      const { port, token } = daemon().lock;
+      const base = await daemon().publicUrl();
       // The UI reads the token from the fragment, which never reaches a server (spec §4).
-      const url = `http://127.0.0.1:${port}/r/${projectId}/${id}#t=${token}`;
+      const url = `${base}/r/${projectId}/${id}#t=${daemon().lock.token}`;
       return { roundId: id, url, warnings: issues };
     });
   }

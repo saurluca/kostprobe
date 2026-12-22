@@ -152,7 +152,8 @@ Every item has a test in the integration suite.
 8. **Agent-written HTML:** `<script>` and inline `on*=` handlers are rejected (`E_SCRIPT`). Alpine directives are the only behaviour allowed. This is hygiene, not a security boundary: Alpine directives such as `x-init` run JS. The boundary is item 5.
 9. **Files:** `~/.kostprobe` is 0700 and `daemon.json` 0600, enforced and tested on POSIX only (skipped on Windows). Deploy tokens go in the OS keychain, falling back to a 0600 file with a warning on headless Linux.
 10. **Shares:** static files only. 128-bit random tokens; share metadata and expiry live in D1 (no static manifest, which would leak tokens); expired shares return 410. Prototypes are served with the same CSP sandbox on a separate origin from the vote API, so prototype JS can't forge votes. Votes are rate-limited and rendered escaped.
-11. **Trust model:** documented in the README. Compiling Tailwind executes the project's own config, as its own build does.
+11. **Tunnel mode** (`KOSTPROBE_TUNNEL=1`, opt-in): the daemon still binds `127.0.0.1`; cloudflared forwards the two Cloudflare quick tunnels to it. Host must then be `127.0.0.1:<port>` or exactly that port's tunnel host, and Origin must match the host it came with. The UI shell and prototypes become reachable from the internet; the API still needs the token, which stays in the fragment (never sent, so Cloudflare never sees it), and prototype URLs still carry the view key and the sandbox. Our own headless browser (`screenshot`) keeps using `127.0.0.1`. A downloaded cloudflared is pinned and SHA-256-checked.
+12. **Trust model:** documented in the README. Compiling Tailwind executes the project's own config, as its own build does.
 
 ## 7. Code style
 

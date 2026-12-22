@@ -241,6 +241,7 @@ Tool behaviour:
 
 - `projectId` is the first 12 hex characters of sha256 of the real path of the project root. It is in-memory only and never written to disk.
 - **Lockfile** `~/.kostprobe/daemon.json`: `{ schemaVersion: 1, port, protoPort, pid, token, version, startedAt }`, file mode 0600 (POSIX). `KOSTPROBE_HOME` overrides `~/.kostprobe` (tests).
+- **Tunnel mode:** with `KOSTPROBE_TUNNEL=1` in the daemon's environment (the shim passes its own on), the daemon opens a Cloudflare quick tunnel (`cloudflared tunnel --no-autoupdate --url http://127.0.0.1:<port>`) for each port after writing the lockfile. A tunnel counts as up once cloudflared has registered a connection and the URL answers. The first lookup waits 15 s, because a lookup made earlier is cached as NXDOMAIN for about 60 s. The deadline is 90 s. `start_round` waits for the tunnels and returns `https://<ui-tunnel>/r/…#t=<token>`. Prototype URLs in round views use the prototype tunnel, and the UI's CSP `frame-src` allows both prototype origins. Through a tunnel the UI polls every 2 s instead of streaming `/events`, since quick tunnels don't stream responses. cloudflared comes from `KOSTPROBE_CLOUDFLARED`, PATH, or `~/.kostprobe/bin/`. Otherwise a pinned Linux build is downloaded there and SHA-256-checked. Failures are `E_TUNNEL`; the daemon keeps serving locally. Tunnels close with the daemon.
 - **State:** files are the source of truth. The daemon's memory is a cache only.
 - **Start-up:**
   1. The shim reads the lockfile and calls `/health`.
@@ -263,6 +264,7 @@ Tool behaviour:
 | `E_BROWSER` | no Chrome and no headless shell; `hint` says to run `kostprobe doctor` |
 | `E_NO_SHARE_ADAPTER` | `share_round` called without `kostprobe connect` |
 | `E_SHARE` | the share host refused or failed a request (bad token, missing permission, no workers.dev subdomain, several accounts and no `CLOUDFLARE_ACCOUNT_ID`, network); `hint` says what to fix |
+| `E_TUNNEL` | tunnel mode (`KOSTPROBE_TUNNEL=1`) couldn't get or start `cloudflared`, or no tunnel came up; `hint` says to check the network or unset the variable |
 | `E_DAEMON` | the daemon can't be started; `hint` points to `kostprobe doctor` |
 
 ## 6. Review UI behaviour

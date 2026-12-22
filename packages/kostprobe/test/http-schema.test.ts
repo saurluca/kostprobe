@@ -29,6 +29,7 @@ it("error codes match spec §5", () => {
       "E_BROWSER",
       "E_NO_SHARE_ADAPTER",
       "E_SHARE",
+      "E_TUNNEL",
       "E_DAEMON",
     ]
   `);

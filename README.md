@@ -14,6 +14,16 @@ npx kostprobe init        # or: bunx kostprobe init
 claude mcp add kostprobe -- npx -y kostprobe mcp   # init prints this, plus Codex and Cursor variants
 ```
 
+## Remote sessions (cloud containers)
+
+When your agent runs in a cloud container (for example a Claude Code cloud session), your browser can't reach the container's `127.0.0.1`. Turn on tunnel mode:
+
+```sh
+claude mcp add kostprobe -e KOSTPROBE_TUNNEL=1 -- npx -y kostprobe mcp
+```
+
+The daemon then opens two temporary [Cloudflare quick tunnels](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/), one for the review UI and one for the prototypes. Round links become `https://….trycloudflare.com/r/…`. No Cloudflare account is needed. It uses `cloudflared` from PATH, or downloads a pinned, checksum-verified build (Linux). The first round waits about 20 s for the tunnel. Anyone with the link can open the page shell and the prototypes, but reading or changing rounds needs the token in the link's `#t=` fragment, which browsers never send to a server.
+
 ## Run from source
 
 ```sh
