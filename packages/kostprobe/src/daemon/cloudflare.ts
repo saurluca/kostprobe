@@ -21,7 +21,7 @@ export const assetHash = (data: Uint8Array): string =>
 
 const Envelope = z.object({
   success: z.boolean(),
-  errors: z.array(z.object({ message: z.string() }).loose()).optional(),
+  errors: z.array(z.object({ message: z.string() }).loose()).nullish(),
   result: z.unknown(),
 });
 const Session = z.object({ jwt: z.string().min(1), buckets: z.array(z.array(z.string())) });

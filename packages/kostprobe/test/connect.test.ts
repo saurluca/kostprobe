@@ -116,6 +116,17 @@ beforeEach(async () => {
 });
 
 describe("kostprobe connect cloudflare", () => {
+  it("accepts `errors: null` in a successful reply", async () => {
+    server.use(
+      http.get(`${API}/accounts`, () =>
+        HttpResponse.json({ success: true, errors: null, result: cf.accounts }),
+      ),
+    );
+    await expect(connectCloudflare(opts({ keychain: memoryKeychain() }))).resolves.toMatchObject({
+      accountId: ACCOUNT,
+    });
+  });
+
   it("provisions the Worker and D1 once and stores the token in the keychain", async () => {
     const keychain = memoryKeychain();
     const target = await connectCloudflare(opts({ keychain }));

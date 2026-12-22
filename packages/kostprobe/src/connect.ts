@@ -174,7 +174,7 @@ function pickAccount(accounts: { id: string; name: string }[], wanted: string | 
 
 const Envelope = z.object({
   success: z.boolean().optional(),
-  errors: z.array(z.object({ code: z.number().optional(), message: z.string() })).optional(),
+  errors: z.array(z.object({ code: z.number().optional(), message: z.string() })).nullish(),
   result: z.unknown().optional(),
 });
 
