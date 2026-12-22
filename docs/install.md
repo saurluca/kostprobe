@@ -47,6 +47,26 @@ How to tell which one you need: if you run in a container or a cloud session (fo
 - Call `start_round` with a small round. Its `url` is `http://127.0.0.1:…` locally, or `https://….trycloudflare.com/…` in tunnel mode. In tunnel mode the first round can take about 20 s.
 - `E_TUNNEL` means the tunnel didn't come up: give the user the error's `hint`. The usual cause is blocked network access.
 
-## 6. Use it
+## 6. Share links from a cloud session
+
+Use this when the tunnel can't come up (`E_TUNNEL`), for example because the sandbox can't resolve Cloudflare's tunnel DNS records. Share links need only HTTPS. It needs a kostprobe release newer than 0.2.0.
+
+The user does this once:
+
+1. In their Cloudflare account, open "Workers & Pages" so that a `workers.dev` subdomain exists.
+2. Create an API token with Account › Workers Scripts: Edit and Account › D1: Edit. The token can change every Worker in that account, so a separate account is safest.
+3. In the cloud environment settings, set the token as the environment variable `CLOUDFLARE_API_TOKEN` and, if network access is restricted, allow `api.cloudflare.com` and `*.workers.dev`. Start a new session.
+
+Then in each new session (or in the environment's setup script):
+
+```sh
+npx -y kostprobe@latest connect cloudflare
+```
+
+Call `start_round`, then `share_round`, and give the user the returned link. A vote through it is a guest vote: read it with `await_feedback` or `get_round`; it doesn't close the round.
+
+Limit: one account has one share Worker, and each upload replaces its files. A `share_round` in another session takes this session's links offline.
+
+## 7. Use it
 
 The tool descriptions and the skill in [`skills/kostprobe/SKILL.md`](../skills/kostprobe/SKILL.md) explain the workflow. In short: write or update the twin, start a round with 2–3 options, wait with `await_feedback`, then `merge_round` the pick and build it in the real code.

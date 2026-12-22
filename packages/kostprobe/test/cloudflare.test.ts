@@ -73,6 +73,20 @@ describe("deployAssets", () => {
     expect(meta.assets.jwt).toBe("s");
   });
 
+  it("accepts `errors: null`, which the assets API sends on success", async () => {
+    const { fetchFn } = fake((url) =>
+      Response.json({
+        success: true,
+        errors: null,
+        messages: null,
+        result: url.endsWith("/assets-upload-session") ? { jwt: "s", buckets: [] } : {},
+      }),
+    );
+    await expect(deployAssets(TARGET, files, "", { fetch: fetchFn })).resolves.toEqual({
+      uploaded: 0,
+    });
+  });
+
   it("answers E_SHARE for a rejected token, an API error and no network", async () => {
     const cases: (() => Response)[] = [
       () => envelope(null, 403),
