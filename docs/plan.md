@@ -143,6 +143,21 @@ The core value.
   - While a shared round is open the daemon polls `/api/votes` every 30 s and appends `vote` events (deduped by `voteId`); they appear in the UI and in `await_feedback` as `guestVotes`.
   - **Done when:** an E2E against a local Miniflare runs share → vote as a guest → the vote appears in the owner UI.
 - [ ] **P4-4 Vercel adapter** (optional, can move to Later).
+- [ ] **P4-5 Tunnel mode (remote sessions).** When the agent runs in a cloud container, the owner can't reach `127.0.0.1` there. Tunnel mode puts the owner UI and the proto port behind two Cloudflare quick tunnels, so the round link works from the owner's own browser. Owner picks, tweaks and merges then work as they do locally.
+  - **Gate 0 (feasibility, the maintainer runs it in a cloud session):** `cloudflared tunnel --url http://127.0.0.1:9` prints a `https://*.trycloudflare.com` URL, and that URL opens from a laptop. If egress is blocked, stop here and fall back to the owner link below.
+  - **Opt-in:** `KOSTPROBE_TUNNEL=1`, set in the MCP config `env`. It is off by default, so local use never changes.
+  - **Binary:** use `cloudflared` from PATH, otherwise download a pinned release into `<KOSTPROBE_HOME>/bin/` and check its SHA-256 (Linux and macOS, x64 and arm64). `doctor` reports it. Error `E_TUNNEL` with a hint.
+  - **Start:** the daemon spawns `cloudflared tunnel --no-autoupdate --url http://127.0.0.1:<port>` for each port. It parses the URL from stderr, gives up after 20 s, and kills both children on shutdown and idle exit.
+  - **Lockfile:** add `publicUrl` and `publicProtoUrl` to `daemon.json` (schema update, then `bun run contracts:update`). The shim keeps talking to `127.0.0.1`.
+  - **URLs:** one helper `baseUrl()` / `protoBase()` replaces the hard-coded `http://127.0.0.1:${port}` in `rounds.ts:266`, the `serveUi` proto origin (CSP `frame-src`) in `server.ts:195`, and the proto URL in `server.ts:294`.
+  - **Guards:** the Host check in `server.ts:142` and `proto.ts:74` accepts exactly `127.0.0.1:<port>` or the tunnel host. The Origin check accepts exactly the matching origin. Never a wildcard and never CORS headers. The bearer token stays in the `#t=` fragment, so Cloudflare never sees it.
+  - **SSE:** Cloudflare documents that quick tunnels don't support SSE. If `EventSource` fails, the UI falls back to polling round state every 2 s; in tunnel mode it polls from the start.
+  - **Screenshot:** still renders through `127.0.0.1` (the `LOCAL_HOSTS` check in `screenshot.ts` stays).
+  - **Security note** in `docs/engineering.md` §6: the UI shell and the proto pages are now reachable from the internet. The API still needs the token. Proto URLs carry the 22-character view key and keep the sandbox (no `allow-same-origin`). Add a per-IP rate limit on 401s.
+  - **Tests:** unit tests use a fake `cloudflared` script that prints a URL, hangs, or exits. Integration: the Host and Origin guards with a tunnel host set. E2E: a small local reverse proxy plays the tunnel (it rewrites Host and drops SSE), and the test runs a pick → `await_feedback` → merge through it.
+  - **Docs:** SKILL and README get "Remote sessions (Claude Code cloud)": set `KOSTPROBE_TUNNEL=1`, then open the link that `start_round` returns.
+  - **Fallback (separate ticket if Gate 0 fails):** an owner link through the Worker, where the share token plus an owner key lets the owner pick and leave notes, and the daemon applies them on its next poll.
+  - **Done when:** in a real Claude Code cloud session, `start_round` returns a `trycloudflare.com` link. The owner picks from a laptop browser, `await_feedback` returns the pick, and `merge_round` merges it. `check:full` and the E2E are green.
 
 **Gate:** a second person votes from their phone on a real share link.
 
